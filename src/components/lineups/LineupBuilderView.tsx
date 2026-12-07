@@ -28,7 +28,10 @@ import {
   FileSpreadsheet,
   Share2,
   Send,
-  Check
+  Check,
+  Wand2,
+  Loader2,
+  RotateCcw
 } from 'lucide-react';
 import { ServiceLineup, LineupSongItem, Song, TeamMember } from '../../types';
 import { useWorship } from '../../context/WorshipContext';
@@ -38,6 +41,11 @@ import { LineupPrintModal } from './LineupPrintModal';
 import { LineupShareModal } from './LineupShareModal';
 import { SongEditModal } from '../songs/SongEditModal';
 import { TimePicker } from '../common/TimePicker';
+import {
+  BgjcAiLineupSuggestion,
+  generateAiLineupSuggestion,
+  suggestionToLineupItems
+} from '../../services/bgjcAi';
 
 const KEYS = [
   'C', 'C#', 'Db', 'D', 'D#', 'Eb', 'E', 'F', 'F#', 'Gb', 'G', 'G#', 'Ab', 'A', 'A#', 'Bb', 'B'
@@ -145,6 +153,14 @@ export const LineupBuilderView: React.FC<LineupBuilderViewProps> = ({ lineupId, 
   const [isPrintOpen, setIsPrintOpen] = useState(false);
   const [isShareOpen, setIsShareOpen] = useState(false);
   const [songPickerSearch, setSongPickerSearch] = useState('');
+
+  // BGJC AI Lineup Assistant state
+  const [isAiOpen, setIsAiOpen] = useState(false);
+  const [aiPrompt, setAiPrompt] = useState('');
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError] = useState<string | null>(null);
+  const [aiSuggestion, setAiSuggestion] = useState<BgjcAiLineupSuggestion | null>(null);
+  const [aiAppliedBanner, setAiAppliedBanner] = useState<string | null>(null);
 
   const leader = members.find(m => m.id === worshipLeaderId) || currentUser;
 
@@ -372,6 +388,116 @@ export const LineupBuilderView: React.FC<LineupBuilderViewProps> = ({ lineupId, 
     alert(newStatus === 'published' ? 'Lineup published to the team successfully!' : 'Lineup draft saved successfully!');
   };
 
+  // BGJC AI: Generate & Apply Lineup
+  const handleGenerateAiLineup = async (promptOverride?: string) => {
+    const query = (promptOverride ?? aiPrompt).trim();
+    if (!query) {
+      setAiError('Type what kind of service lineup you want BGJC AI to build (or tap a preset below).');
+      return;
+    }
+    if (promptOverride) setAiPrompt(promptOverride);
+    setAiError(null);
+    setAiAppliedBanner(null);
+    setAiLoading(true);
+    try {
+      const plan = await generateAiLineupSuggestion({
+        prompt: query,
+        songs,
+        members,
+        lineups,
+        currentLeaderIds: activeLeaderIds,
+        currentUser
+      });
+      if (plan.songs.length === 0) {
+        setAiError(plan.summary);
+        setAiSuggestion(null);
+      } else {
+        setAiSuggestion(plan);
+      }
+    } catch {
+      setAiError('Something went wrong generating the lineup. Please try again.');
+    } finally {
+      setAiLoading(false);
+    }
+  };
+
+  const handleApplyAiSuggestion = (mode: 'replace' | 'append_songs') => {
+    if (!aiSuggestion || aiSuggestion.songs.length === 0) return;
+
+    const validAiLeaderIds = aiSuggestion.suggestedLeaders
+      .map((l) => l.id)
+      .filter((id) => validMemberIds.has(id))
+      .slice(0, 3);
+
+    const nextLeaderIds =
+      mode === 'replace' && validAiLeaderIds.length > 0 ? validAiLeaderIds : activeLeaderIds;
+    const primaryLeader = members.find((m) => m.id === nextLeaderIds[0]) || leader;
+
+    if (mode === 'replace') {
+      const nextTitle = aiSuggestion.suggestedTitle || title;
+      const nextTheme = aiSuggestion.suggestedTheme || theme;
+      const nextNotes = aiSuggestion.suggestedNotes || notes;
+
+      const mergedVocalistIds = Array.from(
+        new Set([
+          ...activeVocalistIds,
+          ...nextLeaderIds.filter((id) => {
+            const m = members.find((mem) => mem.id === id);
+            return m && m.vocal_range !== 'Instrumentalist';
+          })
+        ])
+      );
+
+      const newItems = suggestionToLineupItems(aiSuggestion.songs, 1, primaryLeader);
+      setTitle(nextTitle);
+      setTheme(nextTheme);
+      setNotes(nextNotes);
+      setSelectedLeaderIds(nextLeaderIds);
+      setSelectedVocalistIds(mergedVocalistIds);
+      setLineupSongs(newItems);
+
+      const leadersData = nextLeaderIds
+        .map((id) => members.find((m) => m.id === id))
+        .filter((m): m is TeamMember => Boolean(m))
+        .map((m) => ({ id: m.id, name: m.name, role: m.role_title, avatar: m.avatar }));
+
+      const vocalistsData = members
+        .filter((m) => mergedVocalistIds.includes(m.id))
+        .map((m) => ({
+          id: m.id,
+          name: m.name,
+          role: m.role_title,
+          vocal_range: m.vocal_range,
+          avatar: m.avatar
+        }));
+
+      saveLineup(
+        getWorkingLineup(newItems, {
+          title: nextTitle,
+          theme: nextTheme || undefined,
+          notes: nextNotes || undefined,
+          worship_leader_id: nextLeaderIds[0] || '',
+          worship_leader_name: formatLeaderNames(nextLeaderIds),
+          worship_leaders: leadersData,
+          assigned_vocalists: vocalistsData
+        }),
+        false
+      );
+      setAiAppliedBanner(`Applied ${newItems.length} songs & lineup details from BGJC AI.`);
+    } else {
+      const existingSongIds = new Set(lineupSongs.map((s) => s.song_id));
+      const filteredSuggestions = aiSuggestion.songs.filter((s) => !existingSongIds.has(s.song.id));
+      const toAdd = filteredSuggestions.length > 0 ? filteredSuggestions : aiSuggestion.songs;
+      const addedItems = suggestionToLineupItems(toAdd, lineupSongs.length + 1, primaryLeader);
+      const combined = [...lineupSongs, ...addedItems].map((s, idx) => ({ ...s, order: idx + 1 }));
+      setLineupSongs(combined);
+      saveLineup(getWorkingLineup(combined), false);
+      setAiAppliedBanner(`Added ${addedItems.length} BGJC AI songs to your current setlist.`);
+    }
+
+    setAiSuggestion(null);
+  };
+
   return (
     <div className="space-y-5 pb-20 md:pb-8 max-w-3xl mx-auto text-[#FFF5E6]">
       {/* Top Header Row with Circle Back Button & Utility Actions */}
@@ -446,6 +572,207 @@ export const LineupBuilderView: React.FC<LineupBuilderViewProps> = ({ lineupId, 
         <p className="font-serif italic text-xs sm:text-sm text-[#B8ADA0] tracking-wide">
           Plan. Worship. Serve.
         </p>
+      </div>
+
+      {/* BGJC AI Lineup Suggester Assistant */}
+      <div className="rounded-3xl border border-[#E5AF45]/40 bg-gradient-to-br from-[#211C17] via-[#181510] to-[#14110D] shadow-[0_4px_20px_rgba(229,175,69,0.08)] overflow-hidden transition-all">
+        <button
+          type="button"
+          onClick={() => setIsAiOpen((prev) => !prev)}
+          className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-[#29231C]/60 transition-colors cursor-pointer"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-2xl bg-gradient-to-br from-[#FFC85C] to-[#D69F35] text-[#100E0B] flex items-center justify-center shrink-0 shadow-sm">
+              <Wand2 className="w-4 h-4 stroke-[2.4]" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-xs sm:text-sm font-black text-[#FFF5E6] tracking-tight">
+                  BGJC AI Lineup Builder
+                </span>
+                <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#E5AF45]/15 text-[#E5AF45] border border-[#E5AF45]/30">
+                  Prompt to Create
+                </span>
+              </div>
+              <p className="text-[11px] text-[#B8ADA0] truncate mt-0.5">
+                Describe your theme, leaders, or song count & let AI build the setlist
+              </p>
+            </div>
+          </div>
+          {isAiOpen ? (
+            <ChevronUp className="w-4 h-4 text-[#E5AF45] shrink-0" />
+          ) : (
+            <ChevronDown className="w-4 h-4 text-[#E5AF45] shrink-0" />
+          )}
+        </button>
+
+        {isAiOpen && (
+          <div className="px-4 pb-4 pt-1 border-t border-[#393027]/70 space-y-3">
+            {/* Prompt Input */}
+            <div>
+              <label className="text-[11px] font-bold text-[#B8ADA0] uppercase tracking-wider block mb-1.5">
+                Tell BGJC AI what lineup to create
+              </label>
+              <textarea
+                rows={2}
+                value={aiPrompt}
+                onChange={(e) => {
+                  setAiPrompt(e.target.value);
+                  if (aiError) setAiError(null);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                    e.preventDefault();
+                    handleGenerateAiLineup();
+                  }
+                }}
+                placeholder="e.g. Create a Sunday Thanksgiving lineup, 4 songs, lead by Vhem and Anjelo, avoid recently sung songs"
+                className="w-full text-xs p-3 rounded-2xl border border-[#393027] bg-[#100E0B] text-[#FFF5E6] placeholder:text-[#B8ADA0]/50 focus:outline-none focus:border-[#E5AF45] resize-none"
+              />
+            </div>
+
+            {/* Quick Prompt Presets */}
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {[
+                'Sunday 4-song balanced set, fresh songs',
+                'Thanksgiving & Praise Sunday, 4 songs',
+                'Solemn Prayer & Surrender worship set'
+              ].map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => handleGenerateAiLineup(preset)}
+                  disabled={aiLoading}
+                  className="text-[10px] font-semibold px-2.5 py-1 rounded-full bg-[#29231C] hover:bg-[#393027] text-[#E5AF45] border border-[#E5AF45]/30 transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  + {preset}
+                </button>
+              ))}
+            </div>
+
+            {/* Generate Trigger */}
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span className="text-[10px] text-[#B8ADA0]">
+                Uses your Song Library, Vocal Keys & Service History
+              </span>
+              <button
+                type="button"
+                onClick={() => handleGenerateAiLineup()}
+                disabled={aiLoading}
+                className="px-4 py-2 rounded-full bg-gradient-to-r from-[#FFC85C] to-[#E5AF45] hover:from-[#FFD57E] hover:to-[#E5AF45] text-[#100E0B] text-xs font-black flex items-center gap-1.5 shadow-sm active:scale-95 transition-all cursor-pointer disabled:opacity-60"
+              >
+                {aiLoading ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Building Setlist...</span>
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>Generate Lineup</span>
+                  </>
+                )}
+              </button>
+            </div>
+
+            {/* Inline Status / Error Feedback */}
+            {aiError && (
+              <div className="text-xs text-[#E57373] bg-[#E57373]/10 border border-[#E57373]/30 rounded-2xl px-3 py-2">
+                {aiError}
+              </div>
+            )}
+
+            {aiAppliedBanner && (
+              <div className="text-xs text-[#81C784] bg-[#81C784]/10 border border-[#81C784]/30 rounded-2xl px-3 py-2 flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                <span>{aiAppliedBanner}</span>
+              </div>
+            )}
+
+            {/* AI Preview Card */}
+            {aiSuggestion && (
+              <div className="rounded-2xl border border-[#E5AF45]/50 bg-[#100E0B] p-3.5 space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-xs font-black text-[#FFF5E6]">
+                        {aiSuggestion.suggestedTitle}
+                      </span>
+                      <span className="text-[9px] font-bold uppercase px-2 py-0.5 rounded-full bg-[#29231C] text-[#E5AF45] border border-[#E5AF45]/30">
+                        {aiSuggestion.engine === 'gemini' ? 'BGJC AI • Gemini' : 'BGJC AI Smart Match'}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-[#B8ADA0] mt-0.5">
+                      {aiSuggestion.summary}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleGenerateAiLineup()}
+                    className="p-1.5 rounded-full text-[#B8ADA0] hover:text-[#E5AF45] hover:bg-[#211C17] transition-colors cursor-pointer"
+                    title="Regenerate"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                {/* Suggested Song List */}
+                <div className="space-y-1.5">
+                  {aiSuggestion.songs.map((item, idx) => (
+                    <div
+                      key={`${item.song.id}-${idx}`}
+                      className="rounded-xl bg-[#181510] border border-[#393027] px-3 py-2 flex items-center justify-between gap-2"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-[10px] font-black text-[#E5AF45]">#{idx + 1}</span>
+                          <span className="text-xs font-bold text-[#FFF5E6] truncate">
+                            {item.song.title}
+                          </span>
+                          <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-[#211C17] text-[#B8ADA0] border border-[#393027]">
+                            {item.category}
+                          </span>
+                        </div>
+                        <p className="text-[10px] text-[#B8ADA0] mt-0.5 truncate">
+                          {item.assigned_leader ? `Lead: ${item.assigned_leader.name} • ` : ''}
+                          {item.reason}
+                        </p>
+                      </div>
+                      <span className="text-[11px] font-black text-[#E5AF45] px-2 py-1 rounded-lg bg-[#100E0B] border border-[#E5AF45]/40 shrink-0">
+                        Key {item.selected_key}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Apply Actions */}
+                <div className="flex items-center justify-end gap-2 pt-1 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() => setAiSuggestion(null)}
+                    className="px-3 py-1.5 rounded-full text-[11px] font-bold text-[#B8ADA0] hover:text-[#FFF5E6] hover:bg-[#211C17] transition-colors cursor-pointer"
+                  >
+                    Dismiss
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleApplyAiSuggestion('append_songs')}
+                    className="px-3.5 py-1.5 rounded-full text-[11px] font-bold bg-[#211C17] hover:bg-[#29231C] text-[#FFF5E6] border border-[#393027] transition-colors cursor-pointer"
+                  >
+                    + Add Songs Only
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleApplyAiSuggestion('replace')}
+                    className="px-4 py-1.5 rounded-full text-[11px] font-black bg-[#E5AF45] hover:bg-[#FFC85C] text-[#100E0B] shadow-sm transition-colors cursor-pointer"
+                  >
+                    Apply Full Lineup
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Form Fields Stack (Matching Image 2) */}
