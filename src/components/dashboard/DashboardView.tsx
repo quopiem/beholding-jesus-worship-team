@@ -67,6 +67,7 @@ export const DashboardView: React.FC = () => {
     duplicateLineup,
     setActiveModule,
     setActiveLineupId,
+    openCreateLineup,
     playVideo,
     openChords,
     currentUser
@@ -102,8 +103,7 @@ export const DashboardView: React.FC = () => {
   const vocalistsCount = members.filter(m => m.vocal_range !== 'Instrumentalist').length || members.length;
 
   const handleCreateLineup = () => {
-    setActiveLineupId(null);
-    setActiveModule('lineups');
+    openCreateLineup();
   };
 
   const handleDuplicateLineup = (id: string) => {

@@ -36,7 +36,8 @@ const STORAGE_KEYS = {
   NOTIFICATIONS: 'bjc_worship_notifications',
   ACTIVITIES: 'bjc_worship_activities',
   RESOURCES: 'bjc_worship_resources',
-  SUPABASE_CONFIG: 'bjc_worship_supabase_config'
+  SUPABASE_CONFIG: 'bjc_worship_supabase_config',
+  DELETED_MEMBERS: 'bjc_worship_deleted_member_ids'
 };
 
 const CLEAN_SLATE_KEY = 'bjc_worship_clean_slate_v7';
@@ -125,10 +126,12 @@ export const StorageService = {
   },
 
   setMembers(members: TeamMember[]): void {
-    setItem(STORAGE_KEYS.MEMBERS, members);
+    const deletedSet = new Set(this.getDeletedMemberIds());
+    setItem(STORAGE_KEYS.MEMBERS, members.filter(m => !deletedSet.has(m.id)));
   },
 
   saveMember(member: TeamMember): TeamMember[] {
+    this.clearDeletedMember(member.id);
     const members = this.getMembers();
     const index = members.findIndex(m => m.id === member.id);
     let updated: TeamMember[];
@@ -143,9 +146,28 @@ export const StorageService = {
   },
 
   deleteMember(id: string): TeamMember[] {
+    this.markMemberDeleted(id);
     const members = this.getMembers().filter(m => m.id !== id);
     setItem(STORAGE_KEYS.MEMBERS, members);
     return members;
+  },
+
+  getDeletedMemberIds(): string[] {
+    return getItem<string[]>(STORAGE_KEYS.DELETED_MEMBERS, []);
+  },
+
+  markMemberDeleted(id: string): void {
+    const current = this.getDeletedMemberIds();
+    if (!current.includes(id)) {
+      setItem(STORAGE_KEYS.DELETED_MEMBERS, [...current, id]);
+    }
+  },
+
+  clearDeletedMember(id: string): void {
+    const current = this.getDeletedMemberIds();
+    if (current.includes(id)) {
+      setItem(STORAGE_KEYS.DELETED_MEMBERS, current.filter(x => x !== id));
+    }
   },
 
   // Categories

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   ListMusic,
   Plus,
@@ -29,6 +29,8 @@ export const LineupsListView: React.FC = () => {
     lineups,
     activeLineupId,
     setActiveLineupId,
+    shouldOpenLineupBuilder,
+    clearOpenLineupBuilder,
     deleteLineup,
     duplicateLineup,
     cancelLineup,
@@ -38,6 +40,13 @@ export const LineupsListView: React.FC = () => {
   } = useWorship();
 
   const [isBuilding, setIsBuilding] = useState(false);
+
+  useEffect(() => {
+    if (shouldOpenLineupBuilder) {
+      setIsBuilding(true);
+      clearOpenLineupBuilder();
+    }
+  }, [shouldOpenLineupBuilder, clearOpenLineupBuilder]);
   const [selectedStatus, setSelectedStatus] = useState<'ALL' | 'upcoming' | 'completed' | 'draft' | 'cancelled'>('ALL');
   const [printingLineup, setPrintingLineup] = useState<ServiceLineup | null>(null);
   const [sharingLineup, setSharingLineup] = useState<ServiceLineup | null>(null);

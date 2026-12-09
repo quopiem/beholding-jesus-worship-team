@@ -775,237 +775,279 @@ export const LineupBuilderView: React.FC<LineupBuilderViewProps> = ({ lineupId, 
         )}
       </div>
 
-      {/* Form Fields Stack (Matching Image 2) */}
+      {/* Organized 3-Step Form Cards */}
       <div className="space-y-4">
-        {/* Service Title */}
-        <div>
-          <div className="flex items-center gap-2 mb-1.5">
-            <Sparkles className="w-4 h-4 text-[#E5AF45]" />
-            <label className="text-xs font-bold text-[#FFF5E6]">
-              Service Title *
-            </label>
-          </div>
-          <input
-            type="text"
-            required
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            onBlur={handleBlurSave}
-            placeholder="e.g. Sunday Worship Service"
-            className="w-full text-xs font-bold px-4 py-3 rounded-2xl border border-[#393027] bg-[#181510] text-[#FFF5E6] shadow-2xs placeholder:text-[#B8ADA0]/50 focus:outline-none focus:ring-2 focus:ring-[#E5AF45]/20 focus:border-[#E5AF45]"
-          />
-        </div>
-
-        {/* Worship Leaders (Max 3) */}
-        <div>
-          <div className="flex items-center justify-between mb-2">
-            <div className="flex items-center gap-2">
-              <Users className="w-4 h-4 text-[#E5AF45]" />
-              <label className="text-xs font-bold text-[#FFF5E6]">
-                Worship Leaders * <span className="text-[#E5AF45] font-semibold text-[11px]">({activeLeaderIds.length}/3 selected)</span>
-              </label>
+        {/* STEP 1: Service Details & Schedule */}
+        <section className="bg-[#181510] rounded-3xl p-4 sm:p-5 border border-[#393027] shadow-sm space-y-4">
+          <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#393027]/70">
+            <div className="flex items-center gap-2.5">
+              <span className="w-6 h-6 rounded-full bg-[#E5AF45]/15 border border-[#E5AF45]/40 text-[#E5AF45] text-xs font-black flex items-center justify-center shrink-0">
+                1
+              </span>
+              <div>
+                <h2 className="text-xs sm:text-sm font-bold text-[#FFF5E6] leading-tight">
+                  Service Details & Schedule
+                </h2>
+                <p className="text-[10.5px] text-[#B8ADA0]">
+                  Set the service title, date, time, and worship theme
+                </p>
+              </div>
             </div>
-            <span className="text-[10px] text-[#B8ADA0] font-medium">
-              {activeLeaderIds.length >= 3 ? 'Max 3 reached' : 'Select up to 3 leaders'}
+            <span className="text-[10px] font-bold uppercase tracking-wider text-[#E5AF45]/80 px-2 py-0.5 rounded-full bg-[#211C17] border border-[#393027]">
+              Required
             </span>
           </div>
-          <div className="flex items-center gap-2.5 flex-wrap">
-            {members.map((m) => {
-              const isSelected = activeLeaderIds.includes(m.id);
-              const isMaxReached = activeLeaderIds.length >= 3 && !isSelected;
-              return (
-                <button
-                  key={m.id}
-                  type="button"
-                  onClick={() => toggleLeader(m.id)}
-                  disabled={isMaxReached}
-                  className={`py-2 px-3.5 rounded-full text-xs font-semibold transition-all flex items-center gap-2 border cursor-pointer ${
-                    isSelected
-                      ? 'bg-[#E5AF45] text-[#100E0B] border-[#E5AF45] shadow-2xs ring-1 ring-[#E5AF45]/30 font-bold'
-                      : isMaxReached
-                      ? 'bg-[#181510] text-[#B8ADA0]/40 border-[#393027]/40 cursor-not-allowed opacity-50'
-                      : 'bg-[#211C17] text-[#B8ADA0] hover:text-[#FFF5E6] hover:bg-[#29231C] border-[#393027] shadow-2xs'
-                  } active:scale-95`}
-                  title={isMaxReached ? 'Maximum 3 worship leaders allowed' : undefined}
-                >
-                  <span
-                    className={`w-3.5 h-3.5 rounded-full flex items-center justify-center transition-all ${
-                      isSelected
-                        ? 'bg-[#100E0B] border border-[#100E0B] text-[#E5AF45]'
-                        : 'border border-[#B8ADA0]/50 bg-transparent'
-                    }`}
-                  >
-                    {isSelected && <Check className="w-2.5 h-2.5 stroke-[3] text-[#E5AF45]" />}
-                  </span>
-                  <span>{m.name}</span>
-                  <span className={`text-[10px] ${isSelected ? 'text-[#100E0B]/80' : 'text-[#B8ADA0]'}`}>
-                    ({m.role_title})
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
 
-        {/* Sermon / Worship Theme */}
-        <div>
-          <div className="flex items-center gap-2 mb-1.5">
-            <Music className="w-4 h-4 text-[#E5AF45]" />
-            <label className="text-xs font-bold text-[#FFF5E6]">
-              Sermon / Worship Theme (Optional)
+          {/* Service Title */}
+          <div>
+            <label className="text-[11px] font-bold text-[#B8ADA0] uppercase tracking-wider flex items-center gap-1.5 mb-1.5">
+              <Sparkles className="w-3.5 h-3.5 text-[#E5AF45]" />
+              <span>Service Title *</span>
             </label>
-          </div>
-          <input
-            type="text"
-            value={theme}
-            onChange={(e) => setTheme(e.target.value)}
-            onBlur={handleBlurSave}
-            placeholder="e.g. Unwavering Faithfulness of God"
-            className="w-full text-xs font-medium px-4 py-3 rounded-2xl border border-[#393027] bg-[#181510] text-[#FFF5E6] shadow-2xs placeholder:text-[#B8ADA0]/50 focus:outline-none focus:ring-2 focus:ring-[#E5AF45]/20 focus:border-[#E5AF45]"
-          />
-        </div>
-
-        {/* Assigned Vocalists for This Service */}
-        <div>
-          <div className="flex items-center justify-between mb-2">
-            <div className="flex items-center gap-2">
-              <Users className="w-4 h-4 text-[#E5AF45]" />
-              <label className="text-xs font-bold text-[#FFF5E6]">
-                Assigned Vocalists for This Service
-              </label>
-            </div>
-            <span className="text-[10px] text-[#B8ADA0] font-medium">
-              Tap to select / unselect
-            </span>
-          </div>
-          <div className="flex items-center gap-2.5 flex-wrap">
-            {members.filter(m => m.vocal_range !== 'Instrumentalist').map((v) => {
-              const isSelected = activeVocalistIds.includes(v.id);
-              return (
-                <button
-                  key={v.id}
-                  type="button"
-                  onClick={() => toggleVocalist(v.id)}
-                  className={`py-2 px-3.5 rounded-full text-xs font-semibold transition-all flex items-center gap-2 border cursor-pointer ${
-                    isSelected
-                      ? 'bg-[#E5AF45] text-[#100E0B] border-[#E5AF45] shadow-2xs ring-1 ring-[#E5AF45]/30 font-bold'
-                      : 'bg-[#211C17] text-[#B8ADA0] hover:text-[#FFF5E6] hover:bg-[#29231C] border-[#393027]'
-                  } active:scale-95`}
-                >
-                  <span
-                    className={`w-3.5 h-3.5 rounded-full flex items-center justify-center transition-all ${
-                      isSelected
-                        ? 'bg-[#100E0B] border border-[#100E0B] text-[#E5AF45]'
-                        : 'border border-[#B8ADA0]/50 bg-transparent'
-                    }`}
-                  >
-                    {isSelected && <span className="w-1.5 h-1.5 rounded-full bg-[#E5AF45]" />}
-                  </span>
-                  <span>{v.name}</span>
-                  <span className={`text-[10px] ${isSelected ? 'text-[#100E0B]/80' : 'text-[#B8ADA0]'}`}>({v.vocal_range})</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* General Team Instructions & Preparation Notes */}
-        <div>
-          <div className="flex items-center gap-2 mb-1.5">
-            <FileText className="w-4 h-4 text-[#E5AF45]" />
-            <label className="text-xs font-bold text-[#FFF5E6]">
-              General Team Instructions & Preparation Notes
-            </label>
-          </div>
-          <input
-            type="text"
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            onBlur={handleBlurSave}
-            placeholder="e.g. Call time 8:00 AM sharp. Vocalists review bridge."
-            className="w-full text-xs font-medium px-4 py-3 rounded-2xl border border-[#393027] bg-[#181510] text-[#FFF5E6] shadow-2xs placeholder:text-[#B8ADA0]/50 focus:outline-none focus:ring-2 focus:ring-[#E5AF45]/20 focus:border-[#E5AF45]"
-          />
-        </div>
-
-        {/* Service Date & Time Card */}
-        <div className="bg-[#181510] rounded-3xl p-4 sm:p-5 border border-[#393027] space-y-2.5 shadow-2xs">
-          <div className="flex items-center gap-2">
-            <Calendar className="w-4 h-4 text-[#E5AF45]" />
-            <label className="text-xs font-bold text-[#FFF5E6]">
-              Service Date & Time *
-            </label>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {/* Date Picker */}
-            <div className="bg-[#211C17] rounded-2xl border border-[#393027] flex items-center gap-2 px-3.5 py-2.5 relative shadow-2xs">
-              <Calendar className="w-4 h-4 text-[#B8ADA0] shrink-0" />
-              <input
-                type="date"
-                required
-                value={serviceDate}
-                onChange={(e) => {
-                  setServiceDate(e.target.value);
-                  const saved = getWorkingLineup(lineupSongs, { service_date: e.target.value });
-                  saveLineup(saved, false);
-                }}
-                className="w-full text-xs font-semibold text-[#FFF5E6] bg-transparent focus:outline-none cursor-pointer"
-                style={{ WebkitAppearance: 'none' }}
-              />
-            </div>
-            {/* Time Picker */}
-            <TimePicker
-              value={serviceTime}
-              onChange={(newTime) => {
-                setServiceTime(newTime);
-                const saved = getWorkingLineup(lineupSongs, { service_time: newTime });
-                saveLineup(saved, false);
-              }}
+            <input
+              type="text"
               required
-              suggestions={['7:00 AM', '8:00 AM', '8:30 AM', '9:00 AM', '9:30 AM', '10:00 AM', '10:30 AM', '1:00 PM', '2:00 PM', '4:00 PM', '5:00 PM', '6:00 PM']}
-              placeholder="Select service time"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              onBlur={handleBlurSave}
+              placeholder="e.g. Sunday Worship Service"
+              className="w-full text-xs font-bold px-4 py-3 rounded-2xl border border-[#393027] bg-[#211C17] text-[#FFF5E6] shadow-2xs placeholder:text-[#B8ADA0]/50 focus:outline-none focus:ring-2 focus:ring-[#E5AF45]/20 focus:border-[#E5AF45]"
             />
           </div>
-        </div>
-      </div>
 
-      {/* Order of Songs Section */}
-      <div className="space-y-3 pt-1">
-        {/* Champagne Gold Accent Header Banner */}
-        <div className="bg-[#211C17] rounded-2xl sm:rounded-3xl p-3.5 sm:p-4 text-[#FFF5E6] flex items-center justify-between border border-[#393027] shadow-sm">
-          <div className="flex items-center gap-2">
-            <Music2 className="w-4 h-4 text-[#E5AF45]" />
-            <span className="font-bold text-sm text-[#FFF5E6]">
-              Order of Songs ({lineupSongs.length})
+          {/* Service Date & Time */}
+          <div>
+            <label className="text-[11px] font-bold text-[#B8ADA0] uppercase tracking-wider flex items-center gap-1.5 mb-1.5">
+              <Calendar className="w-3.5 h-3.5 text-[#E5AF45]" />
+              <span>Service Date & Time *</span>
+            </label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="bg-[#211C17] rounded-2xl border border-[#393027] flex items-center gap-2 px-3.5 py-2.5 relative shadow-2xs focus-within:border-[#E5AF45]">
+                <Calendar className="w-4 h-4 text-[#B8ADA0] shrink-0" />
+                <input
+                  type="date"
+                  required
+                  value={serviceDate}
+                  onChange={(e) => {
+                    setServiceDate(e.target.value);
+                    const saved = getWorkingLineup(lineupSongs, { service_date: e.target.value });
+                    saveLineup(saved, false);
+                  }}
+                  className="w-full text-xs font-semibold text-[#FFF5E6] bg-transparent focus:outline-none cursor-pointer"
+                  style={{ WebkitAppearance: 'none' }}
+                />
+              </div>
+
+              <TimePicker
+                value={serviceTime}
+                onChange={(newTime) => {
+                  setServiceTime(newTime);
+                  const saved = getWorkingLineup(lineupSongs, { service_time: newTime });
+                  saveLineup(saved, false);
+                }}
+                required
+                suggestions={['7:00 AM', '8:00 AM', '8:30 AM', '9:00 AM', '9:30 AM', '10:00 AM', '10:30 AM', '1:00 PM', '2:00 PM', '4:00 PM', '5:00 PM', '6:00 PM']}
+                placeholder="Select service time"
+              />
+            </div>
+          </div>
+
+          {/* Sermon / Worship Theme */}
+          <div>
+            <label className="text-[11px] font-bold text-[#B8ADA0] uppercase tracking-wider flex items-center gap-1.5 mb-1.5">
+              <Music className="w-3.5 h-3.5 text-[#E5AF45]" />
+              <span>Sermon / Worship Theme <span className="text-[#B8ADA0]/60 font-medium normal-case">(Optional)</span></span>
+            </label>
+            <input
+              type="text"
+              value={theme}
+              onChange={(e) => setTheme(e.target.value)}
+              onBlur={handleBlurSave}
+              placeholder="e.g. Unwavering Faithfulness of God"
+              className="w-full text-xs font-medium px-4 py-3 rounded-2xl border border-[#393027] bg-[#211C17] text-[#FFF5E6] shadow-2xs placeholder:text-[#B8ADA0]/50 focus:outline-none focus:ring-2 focus:ring-[#E5AF45]/20 focus:border-[#E5AF45]"
+            />
+          </div>
+        </section>
+
+        {/* STEP 2: Worship Team & Instructions */}
+        <section className="bg-[#181510] rounded-3xl p-4 sm:p-5 border border-[#393027] shadow-sm space-y-4">
+          <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#393027]/70">
+            <div className="flex items-center gap-2.5">
+              <span className="w-6 h-6 rounded-full bg-[#E5AF45]/15 border border-[#E5AF45]/40 text-[#E5AF45] text-xs font-black flex items-center justify-center shrink-0">
+                2
+              </span>
+              <div>
+                <h2 className="text-xs sm:text-sm font-bold text-[#FFF5E6] leading-tight">
+                  Worship Team & Notes
+                </h2>
+                <p className="text-[10.5px] text-[#B8ADA0]">
+                  Pick up to 3 worship leaders, assigned vocalists, and call-time reminders
+                </p>
+              </div>
+            </div>
+            <span className="text-[10px] font-bold text-[#E5AF45] px-2.5 py-0.5 rounded-full bg-[#211C17] border border-[#E5AF45]/30 shrink-0">
+              {activeLeaderIds.length}/3 Leaders
             </span>
           </div>
-          <button
-            type="button"
-            onClick={() => setIsInlineSongCreateOpen(true)}
-            className="bg-[#29231C] hover:bg-[#E5AF45] text-[#E5AF45] hover:text-[#100E0B] border border-[#E5AF45]/40 rounded-full px-3.5 py-1.5 text-xs font-bold flex items-center gap-1 active:scale-95 transition-all"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Create Song Inline</span>
-          </button>
-        </div>
 
-        {/* Select from Library Pill Button */}
-        <button
-          type="button"
-          onClick={() => setIsSongPickerOpen(true)}
-          className="bg-gradient-to-r from-[#E5AF45] to-[#D69F35] hover:from-[#FFC85C] hover:to-[#E5AF45] text-[#100E0B] rounded-full px-4 py-2 text-xs font-black flex items-center gap-2 shadow-[0_2px_12px_rgba(229,175,69,0.25)] active:scale-95 transition-all self-start cursor-pointer"
-        >
-          <Music2 className="w-3.5 h-3.5" />
-          <span>Select from Library</span>
-        </button>
-
-        {/* Empty State or Songs List */}
-        {lineupSongs.length === 0 ? (
-          <div className="rounded-3xl border-2 border-dashed border-[#393027] bg-[#181510] p-8 sm:p-10 text-center space-y-1.5">
-            <Music2 className="w-7 h-7 text-[#E5AF45]/70 mx-auto mb-1.5" />
-            <p className="font-bold text-xs text-[#FFF5E6]">Your lineup currently has no songs</p>
-            <p className="text-[11px] text-[#B8ADA0]">Click "Select from Library" or "Create Song Inline" above.</p>
+          {/* Worship Leaders (Max 3) */}
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <label className="text-[11px] font-bold text-[#B8ADA0] uppercase tracking-wider flex items-center gap-1.5">
+                <Users className="w-3.5 h-3.5 text-[#E5AF45]" />
+                <span>Worship Leaders * <span className="text-[#E5AF45] normal-case">({activeLeaderIds.length}/3 selected)</span></span>
+              </label>
+              <span className="text-[10px] text-[#B8ADA0] font-medium">
+                {activeLeaderIds.length >= 3 ? 'Max 3 reached' : 'Tap to select'}
+              </span>
+            </div>
+            <div className="flex items-center gap-2 flex-wrap">
+              {members.map((m) => {
+                const isSelected = activeLeaderIds.includes(m.id);
+                const isMaxReached = activeLeaderIds.length >= 3 && !isSelected;
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => toggleLeader(m.id)}
+                    disabled={isMaxReached}
+                    className={`py-2 px-3 rounded-2xl text-xs font-semibold transition-all flex items-center gap-2 border cursor-pointer ${
+                      isSelected
+                        ? 'bg-[#E5AF45] text-[#100E0B] border-[#E5AF45] shadow-sm ring-1 ring-[#E5AF45]/30 font-bold'
+                        : isMaxReached
+                        ? 'bg-[#211C17]/60 text-[#B8ADA0]/40 border-[#393027]/40 cursor-not-allowed opacity-50'
+                        : 'bg-[#211C17] text-[#FFF5E6]/90 hover:text-[#FFF5E6] hover:bg-[#29231C] hover:border-[#E5AF45]/40 border-[#393027] shadow-2xs'
+                    } active:scale-95`}
+                    title={isMaxReached ? 'Maximum 3 worship leaders allowed' : undefined}
+                  >
+                    <span
+                      className={`w-3.5 h-3.5 rounded-full flex items-center justify-center transition-all shrink-0 ${
+                        isSelected
+                          ? 'bg-[#100E0B] border border-[#100E0B] text-[#E5AF45]'
+                          : 'border border-[#B8ADA0]/50 bg-transparent'
+                      }`}
+                    >
+                      {isSelected && <Check className="w-2.5 h-2.5 stroke-[3] text-[#E5AF45]" />}
+                    </span>
+                    <span>{m.name}</span>
+                    <span className={`text-[10px] ${isSelected ? 'text-[#100E0B]/75' : 'text-[#B8ADA0]'}`}>
+                      • {m.role_title}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
-        ) : (
+
+          {/* Assigned Vocalists */}
+          <div className="pt-3 border-t border-[#393027]/60">
+            <div className="flex items-center justify-between mb-2">
+              <label className="text-[11px] font-bold text-[#B8ADA0] uppercase tracking-wider flex items-center gap-1.5">
+                <Mic className="w-3.5 h-3.5 text-[#E5AF45]" />
+                <span>Assigned Vocalists <span className="text-[#E5AF45] normal-case">({activeVocalistIds.length} selected)</span></span>
+              </label>
+              <span className="text-[10px] text-[#B8ADA0] font-medium">
+                Tap to select / unselect
+              </span>
+            </div>
+            <div className="flex items-center gap-2 flex-wrap">
+              {members.filter(m => m.vocal_range !== 'Instrumentalist').map((v) => {
+                const isSelected = activeVocalistIds.includes(v.id);
+                return (
+                  <button
+                    key={v.id}
+                    type="button"
+                    onClick={() => toggleVocalist(v.id)}
+                    className={`py-2 px-3 rounded-2xl text-xs font-semibold transition-all flex items-center gap-2 border cursor-pointer ${
+                      isSelected
+                        ? 'bg-[#E5AF45] text-[#100E0B] border-[#E5AF45] shadow-sm ring-1 ring-[#E5AF45]/30 font-bold'
+                        : 'bg-[#211C17] text-[#FFF5E6]/90 hover:text-[#FFF5E6] hover:bg-[#29231C] hover:border-[#E5AF45]/40 border-[#393027]'
+                    } active:scale-95`}
+                  >
+                    <span
+                      className={`w-3.5 h-3.5 rounded-full flex items-center justify-center transition-all shrink-0 ${
+                        isSelected
+                          ? 'bg-[#100E0B] border border-[#100E0B] text-[#E5AF45]'
+                          : 'border border-[#B8ADA0]/50 bg-transparent'
+                      }`}
+                    >
+                      {isSelected && <span className="w-1.5 h-1.5 rounded-full bg-[#E5AF45]" />}
+                    </span>
+                    <span>{v.name}</span>
+                    <span className={`text-[10px] ${isSelected ? 'text-[#100E0B]/75' : 'text-[#B8ADA0]'}`}>
+                      • {v.vocal_range}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* General Team Instructions & Preparation Notes */}
+          <div className="pt-3 border-t border-[#393027]/60">
+            <label className="text-[11px] font-bold text-[#B8ADA0] uppercase tracking-wider flex items-center gap-1.5 mb-1.5">
+              <FileText className="w-3.5 h-3.5 text-[#E5AF45]" />
+              <span>Team Instructions & Prep Notes <span className="text-[#B8ADA0]/60 font-medium normal-case">(Optional)</span></span>
+            </label>
+            <input
+              type="text"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              onBlur={handleBlurSave}
+              placeholder="e.g. Call time 8:00 AM sharp. Vocalists review bridge."
+              className="w-full text-xs font-medium px-4 py-3 rounded-2xl border border-[#393027] bg-[#211C17] text-[#FFF5E6] shadow-2xs placeholder:text-[#B8ADA0]/50 focus:outline-none focus:ring-2 focus:ring-[#E5AF45]/20 focus:border-[#E5AF45]"
+            />
+          </div>
+        </section>
+
+        {/* STEP 3: Order of Songs Setlist */}
+        <section className="bg-[#181510] rounded-3xl p-4 sm:p-5 border border-[#393027] shadow-sm space-y-3.5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#393027]/70">
+            <div className="flex items-center gap-2.5">
+              <span className="w-6 h-6 rounded-full bg-[#E5AF45]/15 border border-[#E5AF45]/40 text-[#E5AF45] text-xs font-black flex items-center justify-center shrink-0">
+                3
+              </span>
+              <div>
+                <h2 className="text-xs sm:text-sm font-bold text-[#FFF5E6] leading-tight">
+                  Order of Songs ({lineupSongs.length})
+                </h2>
+                <p className="text-[10.5px] text-[#B8ADA0]">
+                  Add songs from your library or create a new song inline
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 flex-wrap">
+              <button
+                type="button"
+                onClick={() => setIsSongPickerOpen(true)}
+                className="bg-gradient-to-r from-[#E5AF45] to-[#D69F35] hover:from-[#FFC85C] hover:to-[#E5AF45] text-[#100E0B] rounded-full px-4 py-2 text-xs font-black flex items-center gap-1.5 shadow-[0_2px_12px_rgba(229,175,69,0.25)] active:scale-95 transition-all cursor-pointer"
+              >
+                <Music2 className="w-3.5 h-3.5" />
+                <span>Select from Library</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setIsInlineSongCreateOpen(true)}
+                className="bg-[#211C17] hover:bg-[#29231C] text-[#E5AF45] border border-[#E5AF45]/40 rounded-full px-3.5 py-2 text-xs font-bold flex items-center gap-1 active:scale-95 transition-all cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Create Song Inline</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Empty State or Songs List */}
+          {lineupSongs.length === 0 ? (
+            <div className="rounded-2xl border-2 border-dashed border-[#393027] bg-[#211C17]/50 p-7 sm:p-9 text-center space-y-1.5">
+              <Music2 className="w-7 h-7 text-[#E5AF45]/70 mx-auto mb-1.5" />
+              <p className="font-bold text-xs text-[#FFF5E6]">Your lineup currently has no songs</p>
+              <p className="text-[11px] text-[#B8ADA0]">
+                Use "Select from Library" or "Create Song Inline" above, or ask BGJC AI to generate a setlist.
+              </p>
+            </div>
+          ) : (
           <div className="space-y-3">
             {lineupSongs.map((item, index) => {
               const originalSong = songs.find(s => s.id === item.song_id);
@@ -1231,6 +1273,7 @@ export const LineupBuilderView: React.FC<LineupBuilderViewProps> = ({ lineupId, 
             })}
           </div>
         )}
+        </section>
       </div>
 
       {/* Bottom Action Buttons */}

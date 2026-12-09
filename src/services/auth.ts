@@ -1,5 +1,6 @@
 import { getSupabase, sanitizeRecordForSupabase } from './supabase';
 import { TeamMember } from '../types';
+import { deriveInstrumentForRole, deriveVocalRangeForRole } from '../utils/teamRoles';
 
 export interface AuthAccount {
   id: string;
@@ -149,15 +150,19 @@ export class AuthService {
     const passwordHash = await this.hashPassword(data.password, salt);
     const userId = `usr-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
 
+    const resolvedRoleTitle = data.roleTitle || 'Worship Team Vocalist';
+    const resolvedVocalRange = deriveVocalRangeForRole(resolvedRoleTitle, data.vocalRange);
+    const resolvedInstrument = deriveInstrumentForRole(resolvedRoleTitle, data.instrument);
+
     const newMember: TeamMember = {
       id: userId,
       username,
       name: fullName,
       email: `${username}@beholdingjesus.org`,
       avatar: fullName.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase(),
-      role_title: data.roleTitle || 'Worship Team Member',
-      vocal_range: data.vocalRange || 'Alto',
-      instrument: data.instrument || 'Vocals',
+      role_title: resolvedRoleTitle,
+      vocal_range: resolvedVocalRange,
+      instrument: resolvedInstrument,
       availability: 'Available',
       joined_at: new Date().toISOString().slice(0, 10)
     };
@@ -240,18 +245,41 @@ export class AuthService {
             return { success: false, error: 'Incorrect password. Please try again or reset your password.' };
           }
 
+          // Fetch matching team_members profile so registered vocal range & instrument persist across logins
+          let teamRow: any = null;
+          try {
+            const { data: teamData } = await client
+              .from('team_members')
+              .select('*')
+              .or(`id.eq.${userRecord.id},email.eq.${userRecord.email}`)
+              .limit(1);
+            if (teamData && teamData.length > 0) {
+              teamRow = teamData[0];
+            }
+          } catch (teamFetchErr) {
+            console.warn('Could not look up team_members profile on login:', teamFetchErr);
+          }
+
+          const roleTitle = teamRow?.role_title || userRecord.role_title || 'Worship Team Member';
+          const vocalRange = teamRow?.vocal_range || deriveVocalRangeForRole(roleTitle);
+          const instrument = teamRow?.instrument || deriveInstrumentForRole(roleTitle);
+
           const loggedInMember: TeamMember = {
-            id: userRecord.id,
+            id: teamRow?.id || userRecord.id,
             username: userRecord.username,
-            name: userRecord.name,
-            email: userRecord.email,
-            avatar: userRecord.avatar && userRecord.avatar.length > 200
+            name: teamRow?.name || userRecord.name,
+            email: teamRow?.email || userRecord.email,
+            avatar: teamRow?.avatar
+              ? teamRow.avatar
+              : userRecord.avatar && userRecord.avatar.length > 200
               ? userRecord.avatar
               : userRecord.name.split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase(),
-            role_title: userRecord.role_title || 'Worship Team Member',
-            vocal_range: 'Alto',
-            instrument: 'Vocals',
-            availability: 'Available',
+            role_title: roleTitle,
+            vocal_range: vocalRange,
+            instrument,
+            notes: teamRow?.notes,
+            phone: teamRow?.phone,
+            availability: teamRow?.availability || 'Available',
             joined_at: userRecord.created_at ? userRecord.created_at.slice(0, 10) : new Date().toISOString().slice(0, 10)
           };
 

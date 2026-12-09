@@ -241,11 +241,23 @@ export const VocalistModal: React.FC<VocalistModalProps> = ({ vocalist, onClose,
               </label>
               <input
                 type="text"
+                list="worship-role-choices"
                 value={roleTitle}
                 onChange={(e) => setRoleTitle(e.target.value)}
-                placeholder="Worship Leader / Vocalist"
+                placeholder="Worship Leader / Vocalist / Media"
                 className="w-full text-xs p-3 rounded-2xl border border-[#393027] bg-[#181510] text-[#FFF5E6] placeholder:text-[#B8ADA0]/50 focus:outline-none focus:border-[#E5AF45]"
               />
+              <datalist id="worship-role-choices">
+                <option value="Worship Leader" />
+                <option value="Worship Team Vocalist" />
+                <option value="Acoustic Guitarist" />
+                <option value="Keyboardist / Pianist" />
+                <option value="Electric Guitarist" />
+                <option value="Bass Guitarist" />
+                <option value="Drummer" />
+                <option value="Media" />
+                <option value="Sound & Multimedia" />
+              </datalist>
             </div>
 
             <div>

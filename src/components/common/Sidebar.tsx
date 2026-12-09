@@ -27,7 +27,7 @@ export const Sidebar: React.FC = () => {
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { id: 'songs', label: 'Song Library', icon: Music2 },
     { id: 'lineups', label: 'Service Lineups', icon: ListMusic },
-    { id: 'vocalists', label: 'Vocalists & Team', icon: Users },
+    { id: 'vocalists', label: 'Members & Team', icon: Users },
     { id: 'rehearsals', label: 'Rehearsals & Events', icon: Calendar },
     { id: 'tasks', label: 'Tasks & Duties', icon: CheckSquare },
     { id: 'announcements', label: 'Announcements', icon: Megaphone },

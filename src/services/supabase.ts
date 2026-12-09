@@ -248,9 +248,16 @@ export async function pullAllFromSupabase(): Promise<{ success: boolean; count: 
     ]);
 
     // Live sync: whether array is empty (due to deletions) or populated, update local storage!
+    // Never restore members that were permanently deleted locally; retry cloud delete if any linger
     if (!memErr && Array.isArray(members)) {
-      StorageService.setMembers(members);
-      totalPulled += members.length;
+      const deletedIds = new Set(StorageService.getDeletedMemberIds());
+      const staleDeleted = members.filter((m: any) => deletedIds.has(m.id));
+      for (const stale of staleDeleted) {
+        deleteTeamMemberPermanently(stale.id, stale.email).catch(console.warn);
+      }
+      const cleanMembers = members.filter((m: any) => !deletedIds.has(m.id));
+      StorageService.setMembers(cleanMembers);
+      totalPulled += cleanMembers.length;
     }
     if (!catErr && Array.isArray(categories) && categories.length > 0) {
       StorageService.setCategories(categories);
@@ -348,6 +355,40 @@ export async function deleteRecordFromSupabase(table: string, id: string): Promi
     return { success: true };
   } catch (err) {
     console.warn(`Background delete from ${table} failed:`, err);
+    return { success: false, error: err };
+  }
+}
+
+// Permanently delete a team member from Supabase by clearing FK references first, then deleting from team_members & auth
+export async function deleteTeamMemberPermanently(id: string, email?: string): Promise<{ success: boolean; error?: any }> {
+  const client = getSupabase();
+  if (!client) return { success: false, error: 'Supabase client not available' };
+
+  try {
+    // 1. Detach foreign keys that might otherwise block DELETE with Postgres 23503
+    await Promise.all([
+      client.from('service_lineups').update({ worship_leader_id: null }).eq('worship_leader_id', id),
+      client.from('tasks').update({ assigned_to_id: null }).eq('assigned_to_id', id),
+      client.from('announcements').update({ author_id: null }).eq('author_id', id),
+      client.from('vocalist_song_keys').delete().eq('vocalist_id', id),
+    ]);
+
+    // 2. Delete from team_members
+    const { error: memDelErr } = await client.from('team_members').delete().eq('id', id);
+    if (memDelErr) {
+      console.warn('Permanent delete from team_members failed:', memDelErr);
+      return { success: false, error: memDelErr };
+    }
+
+    // 3. Delete matching auth account(s) so removed member isn't resurrected on login
+    await client.from('church_members_auth').delete().eq('id', id);
+    if (email) {
+      await client.from('church_members_auth').delete().ilike('email', email);
+    }
+
+    return { success: true };
+  } catch (err) {
+    console.warn('Permanent member deletion failed:', err);
     return { success: false, error: err };
   }
 }

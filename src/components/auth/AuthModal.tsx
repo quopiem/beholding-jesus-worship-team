@@ -19,6 +19,12 @@ import { useWorship } from '../../context/WorshipContext';
 import { AuthService } from '../../services/auth';
 import { TeamMember } from '../../types';
 import { Logo } from '../common/Logo';
+import {
+  MINISTRY_ROLE_OPTIONS,
+  VOCAL_RANGES,
+  deriveInstrumentForRole,
+  isVocalRoleTitle
+} from '../../utils/teamRoles';
 
 export const AuthModal: React.FC = () => {
   const {
@@ -395,7 +401,7 @@ export const AuthModal: React.FC = () => {
 
             {/* Ministry Role & Conditional Vocal Range */}
             {(() => {
-              const isVocalRole = regRoleTitle === 'Worship Leader' || regRoleTitle === 'Worship Team Vocalist';
+              const isVocalRole = isVocalRoleTitle(regRoleTitle);
               return (
                 <div className={isVocalRole ? "grid grid-cols-2 gap-2.5" : "space-y-1"}>
                   <div>
@@ -407,8 +413,8 @@ export const AuthModal: React.FC = () => {
                       onChange={(e) => {
                         const newRole = e.target.value;
                         setRegRoleTitle(newRole);
-                        const isVocal = newRole === 'Worship Leader' || newRole === 'Worship Team Vocalist';
-                        if (!isVocal) {
+                        setRegInstrument(deriveInstrumentForRole(newRole));
+                        if (!isVocalRoleTitle(newRole)) {
                           setRegVocalRange('Instrumentalist');
                         } else if (regVocalRange === 'Instrumentalist') {
                           setRegVocalRange('Soprano');
@@ -416,14 +422,11 @@ export const AuthModal: React.FC = () => {
                       }}
                       className="w-full text-xs px-3 py-2.5 rounded-2xl border border-[#393027] bg-[#181510] text-[#FFF5E6] focus:border-[#E5AF45] focus:ring-1 focus:ring-[#E5AF45] focus:outline-none cursor-pointer"
                     >
-                      <option value="Worship Leader" className="bg-[#181510] text-[#FFF5E6]">Worship Leader</option>
-                      <option value="Worship Team Vocalist" className="bg-[#181510] text-[#FFF5E6]">Vocalist</option>
-                      <option value="Acoustic Guitarist" className="bg-[#181510] text-[#FFF5E6]">Acoustic Guitarist</option>
-                      <option value="Keyboardist / Pianist" className="bg-[#181510] text-[#FFF5E6]">Keyboardist / Pianist</option>
-                      <option value="Electric Guitarist" className="bg-[#181510] text-[#FFF5E6]">Electric Guitarist</option>
-                      <option value="Bass Guitarist" className="bg-[#181510] text-[#FFF5E6]">Bass Guitarist</option>
-                      <option value="Drummer" className="bg-[#181510] text-[#FFF5E6]">Drummer</option>
-                      <option value="Sound & Multimedia" className="bg-[#181510] text-[#FFF5E6]">Sound & Multimedia</option>
+                      {MINISTRY_ROLE_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value} className="bg-[#181510] text-[#FFF5E6]">
+                          {opt.label}
+                        </option>
+                      ))}
                     </select>
                   </div>
 
@@ -437,12 +440,11 @@ export const AuthModal: React.FC = () => {
                         onChange={(e) => setRegVocalRange(e.target.value as any)}
                         className="w-full text-xs px-3 py-2.5 rounded-2xl border border-[#393027] bg-[#181510] text-[#FFF5E6] focus:border-[#E5AF45] focus:ring-1 focus:ring-[#E5AF45] focus:outline-none cursor-pointer"
                       >
-                        <option value="Soprano" className="bg-[#181510] text-[#FFF5E6]">Soprano</option>
-                        <option value="Mezzo-Soprano" className="bg-[#181510] text-[#FFF5E6]">Mezzo-Soprano</option>
-                        <option value="Alto" className="bg-[#181510] text-[#FFF5E6]">Alto</option>
-                        <option value="Tenor" className="bg-[#181510] text-[#FFF5E6]">Tenor</option>
-                        <option value="Baritone" className="bg-[#181510] text-[#FFF5E6]">Baritone</option>
-                        <option value="Bass" className="bg-[#181510] text-[#FFF5E6]">Bass</option>
+                        {VOCAL_RANGES.map((range) => (
+                          <option key={range} value={range} className="bg-[#181510] text-[#FFF5E6]">
+                            {range}
+                          </option>
+                        ))}
                       </select>
                     </div>
                   )}

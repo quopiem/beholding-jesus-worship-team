@@ -13,7 +13,7 @@ import {
   WorshipResource
 } from '../types';
 import { StorageService } from '../services/storage';
-import { pullAllFromSupabase, syncRecordToSupabase, deleteRecordFromSupabase, getSupabase } from '../services/supabase';
+import { pullAllFromSupabase, syncRecordToSupabase, deleteRecordFromSupabase, deleteTeamMemberPermanently, getSupabase } from '../services/supabase';
 import { AuthService } from '../services/auth';
 import { parseServiceDateTime } from '../utils/serviceSchedule';
 import { dispatchPushBroadcast } from '../services/pushNotifications';
@@ -81,6 +81,9 @@ interface WorshipContextType {
   lineups: ServiceLineup[];
   activeLineupId: string | null;
   setActiveLineupId: (id: string | null) => void;
+  shouldOpenLineupBuilder: boolean;
+  openCreateLineup: () => void;
+  clearOpenLineupBuilder: () => void;
   saveLineup: (lineup: ServiceLineup, notify?: boolean) => void;
   deleteLineup: (id: string) => void;
   duplicateLineup: (id: string) => ServiceLineup;
@@ -145,6 +148,17 @@ export const WorshipProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [songs, setSongs] = useState<Song[]>(StorageService.getSongs());
   const [lineups, setLineups] = useState<ServiceLineup[]>(StorageService.getLineups());
   const [activeLineupId, setActiveLineupId] = useState<string | null>('lineup-1');
+  const [shouldOpenLineupBuilder, setShouldOpenLineupBuilder] = useState(false);
+
+  const openCreateLineup = () => {
+    setActiveLineupId(null);
+    setShouldOpenLineupBuilder(true);
+    setActiveModule('lineups');
+  };
+
+  const clearOpenLineupBuilder = () => {
+    setShouldOpenLineupBuilder(false);
+  };
   const [rehearsals, setRehearsals] = useState<Rehearsal[]>(StorageService.getRehearsals());
   const [tasks, setTasks] = useState<Task[]>(StorageService.getTasks());
   const [announcements, setAnnouncements] = useState<Announcement[]>(StorageService.getAnnouncements());
@@ -294,10 +308,11 @@ export const WorshipProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const loginUser = async (username: string, password: string) => {
     const res = await AuthService.loginUser(username, password);
     if (res.success && res.user) {
-      setCurrentUser(res.user);
+      const loggedUser = res.user;
+      setCurrentUser(loggedUser);
       setIsAuthenticated(true);
-      StorageService.setCurrentUser(res.user);
-      logActivity('logged in as author', `@${res.user.username}`);
+      StorageService.setCurrentUser(loggedUser);
+      logActivity('logged in as author', `@${loggedUser.username}`);
       confetti({ particleCount: 60, spread: 70, origin: { y: 0.6 } });
       pullAllFromSupabase().then(() => {
         setMembers(StorageService.getMembers());
@@ -321,13 +336,19 @@ export const WorshipProvider: React.FC<{ children: React.ReactNode }> = ({ child
   }) => {
     const res = await AuthService.registerUser(data);
     if (res.success && res.user) {
-      setCurrentUser(res.user);
+      const createdMember = res.user;
+      setCurrentUser(createdMember);
       setIsAuthenticated(true);
-      StorageService.setCurrentUser(res.user);
-      setMembers(StorageService.saveMember(res.user));
-      logActivity('registered new worship member', `@${res.user.username}`);
+      StorageService.setCurrentUser(createdMember);
+      setMembers(StorageService.saveMember(createdMember));
+      logActivity('registered new worship member', `@${createdMember.username}`);
       confetti({ particleCount: 80, spread: 80, origin: { y: 0.5 } });
       pullAllFromSupabase().then(() => {
+        const pulledMembers = StorageService.getMembers();
+        if (!pulledMembers.some(m => m.id === createdMember.id)) {
+          StorageService.saveMember(createdMember);
+          syncRecordToSupabase('team_members', createdMember);
+        }
         setMembers(StorageService.getMembers());
         setSongs(StorageService.getSongs());
         setLineups(StorageService.getLineups());
@@ -434,9 +455,9 @@ export const WorshipProvider: React.FC<{ children: React.ReactNode }> = ({ child
     const updated = StorageService.deleteMember(id);
     setMembers(updated);
     if (member) {
-      logActivity('removed team member', member.name);
+      logActivity('permanently removed team member', member.name);
     }
-    deleteRecordFromSupabase('team_members', id);
+    deleteTeamMemberPermanently(id, member?.email).catch(console.warn);
   };
 
   const updateVocalKey = (songId: string, vocalistId: string, key: string) => {
@@ -893,6 +914,9 @@ export const WorshipProvider: React.FC<{ children: React.ReactNode }> = ({ child
         lineups,
         activeLineupId,
         setActiveLineupId,
+        shouldOpenLineupBuilder,
+        openCreateLineup,
+        clearOpenLineupBuilder,
         saveLineup,
         deleteLineup,
         duplicateLineup,
