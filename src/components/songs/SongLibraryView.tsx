@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   Music,
   Search,
@@ -13,7 +13,9 @@ import {
   FileMusic,
   Eye,
   Edit3,
-  Trash2
+  Trash2,
+  Layers,
+  ArrowUpDown
 } from 'lucide-react';
 import { Song } from '../../types';
 import { useWorship } from '../../context/WorshipContext';
@@ -38,6 +40,7 @@ export const SongLibraryView: React.FC = () => {
   const [selectedCategory, setSelectedCategory] = useState('ALL');
   const [selectedKey, setSelectedKey] = useState('ALL');
   const [viewMode, setViewMode] = useState<'table' | 'grid'>('table');
+  const [groupByCategory, setGroupByCategory] = useState(true);
   const [openMenuSongId, setOpenMenuSongId] = useState<string | null>(null);
 
   // Modals state
@@ -47,19 +50,297 @@ export const SongLibraryView: React.FC = () => {
   const [isManagingCats, setIsManagingCats] = useState(false);
   const [songToAddToLineup, setSongToAddToLineup] = useState<Song | null>(null);
 
-  // Filter songs
-  const filteredSongs = songs.filter((s) => {
+  // Filter & sort songs alphabetically
+  const filteredSongs = useMemo(() => {
     const q = search.trim().toLowerCase();
-    const matchesSearch = !q || (
-      s.title.toLowerCase().includes(q) ||
-      (s.artist && s.artist.toLowerCase().includes(q)) ||
-      (s.lyrics && s.lyrics.toLowerCase().includes(q)) ||
-      (s.composer && s.composer.toLowerCase().includes(q))
+    return songs
+      .filter((s) => {
+        const matchesSearch =
+          !q ||
+          s.title.toLowerCase().includes(q) ||
+          (s.artist && s.artist.toLowerCase().includes(q)) ||
+          (s.lyrics && s.lyrics.toLowerCase().includes(q)) ||
+          (s.composer && s.composer.toLowerCase().includes(q));
+        const matchesCat = selectedCategory === 'ALL' || s.category.toLowerCase() === selectedCategory.toLowerCase();
+        const matchesKey = selectedKey === 'ALL' || s.original_key === selectedKey;
+        return matchesSearch && matchesCat && matchesKey;
+      })
+      .sort((a, b) => a.title.localeCompare(b.title));
+  }, [songs, search, selectedCategory, selectedKey]);
+
+  // Organize filtered songs into ordered Category sections
+  const groupedSections = useMemo(() => {
+    const bucket = new Map<string, Song[]>();
+    for (const c of categories) {
+      bucket.set(c.name.toLowerCase(), []);
+    }
+
+    const displayNames = new Map<string, string>();
+    for (const c of categories) {
+      displayNames.set(c.name.toLowerCase(), c.name);
+    }
+
+    for (const song of filteredSongs) {
+      const catKey = (song.category || 'Uncategorized').trim().toLowerCase();
+      if (!bucket.has(catKey)) {
+        bucket.set(catKey, []);
+        displayNames.set(catKey, song.category || 'Uncategorized');
+      }
+      bucket.get(catKey)!.push(song);
+    }
+
+    return Array.from(bucket.entries())
+      .filter(([, list]) => list.length > 0)
+      .map(([key, list]) => ({
+        categoryName: displayNames.get(key) || key,
+        items: list,
+      }));
+  }, [filteredSongs, categories]);
+
+  const handlePlaySong = (e: React.MouseEvent, song: Song) => {
+    e.stopPropagation();
+    if (song.youtube_url) {
+      playVideo(song.title, song.youtube_url);
+    } else {
+      const searchUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(
+        `${song.title} ${song.artist || ''} worship song`
+      )}`;
+      playVideo(song.title, searchUrl);
+    }
+  };
+
+  const renderSongMenu = (song: Song, isGrid: boolean) => (
+    <div className="relative" onClick={(e) => e.stopPropagation()}>
+      <button
+        onClick={() => setOpenMenuSongId(openMenuSongId === song.id ? null : song.id)}
+        className="p-1 rounded-full text-[#B8ADA0] hover:text-[#FFF5E6] hover:bg-[#29231C] transition-colors cursor-pointer"
+        title="Song Options"
+      >
+        <MoreVertical className={isGrid ? 'w-4 h-4' : 'w-5 h-5'} />
+      </button>
+
+      {openMenuSongId === song.id && (
+        <div
+          className={`absolute right-0 ${isGrid ? 'top-7 w-44' : 'top-8 w-48'} bg-[#211C17] border border-[#393027] rounded-2xl shadow-2xl py-1.5 z-40 animate-fade-in text-xs`}
+        >
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              setViewingSong(song);
+              setOpenMenuSongId(null);
+            }}
+            className="w-full text-left px-3.5 py-2 text-[#FFF5E6] hover:bg-[#29231C] hover:text-[#E5AF45] flex items-center gap-2 transition-colors cursor-pointer"
+          >
+            <Eye className="w-3.5 h-3.5 text-[#E5AF45]" />
+            <span>View Details & Lyrics</span>
+          </button>
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              openChords(song);
+              setOpenMenuSongId(null);
+            }}
+            className="w-full text-left px-3.5 py-2 text-[#FFF5E6] hover:bg-[#29231C] hover:text-[#E5AF45] flex items-center gap-2 transition-colors cursor-pointer"
+          >
+            <FileMusic className="w-3.5 h-3.5 text-[#E5AF45]" />
+            <span>Chords & Transposer</span>
+          </button>
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              setEditingSong(song);
+              setOpenMenuSongId(null);
+            }}
+            className="w-full text-left px-3.5 py-2 text-[#FFF5E6] hover:bg-[#29231C] hover:text-[#E5AF45] flex items-center gap-2 transition-colors cursor-pointer"
+          >
+            <Edit3 className="w-3.5 h-3.5 text-[#E5AF45]" />
+            <span>Edit Song</span>
+          </button>
+          <div className="my-1 border-t border-[#393027]" />
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              setOpenMenuSongId(null);
+              if (window.confirm(`Are you sure you want to delete "${song.title}" from the song library?`)) {
+                deleteSong(song.id);
+              }
+            }}
+            className="w-full text-left px-3.5 py-2 text-[#E57373] hover:bg-[#29231C] flex items-center gap-2 transition-colors cursor-pointer"
+          >
+            <Trash2 className="w-3.5 h-3.5 text-[#E57373]" />
+            <span>Delete Song</span>
+          </button>
+        </div>
+      )}
+    </div>
+  );
+
+  const renderSongCard = (song: Song, isGrid: boolean) => {
+    const artistLabel = song.artist?.trim()
+      ? song.artist
+      : song.composer?.trim()
+      ? song.composer
+      : 'Worship Team Repertoire';
+    const hasLyrics = Boolean(song.lyrics?.trim());
+    const hasChords = Boolean(song.chords?.trim());
+
+    if (isGrid) {
+      return (
+        <div
+          key={song.id}
+          onClick={() => setViewingSong(song)}
+          className={`bg-[#181510] hover:bg-[#1E1914] rounded-[22px] p-3.5 sm:p-4 border border-[#393027] hover:border-[#E5AF45]/50 shadow-sm relative transition-all cursor-pointer group flex flex-col justify-between ${
+            openMenuSongId === song.id ? 'z-30' : 'z-0'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-1.5 mb-2.5">
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                openChords(song);
+              }}
+              className="px-2.5 py-0.5 rounded-full bg-[#14120F] text-[#E5AF45] border border-[#E5AF45]/50 shadow-[0_0_8px_rgba(229,175,69,0.12)] text-[10px] font-bold hover:scale-105 active:scale-95 transition-transform cursor-pointer shrink-0"
+              title="Transpose & Chords"
+            >
+              Key: {song.original_key || 'C'}
+            </button>
+            {renderSongMenu(song, true)}
+          </div>
+
+          <div className="min-w-0 mb-3 flex-1">
+            <h3 className="text-sm sm:text-base font-bold text-[#FFF5E6] tracking-tight leading-snug group-hover:text-[#FFC85C] transition-colors line-clamp-2">
+              {song.title}
+            </h3>
+            <p className="text-[11px] sm:text-xs text-[#B8ADA0] font-medium mt-1 truncate">
+              {artistLabel}
+            </p>
+            <div className="mt-2 flex items-center gap-1.5 flex-wrap">
+              <span className="px-2.5 py-0.5 rounded-full bg-[#241F1A] text-[#B8ADA0] border border-[#393027] text-[10px] font-semibold tracking-wide inline-block truncate max-w-full">
+                {song.category}
+              </span>
+              {song.tempo_bpm && (
+                <span className="px-2 py-0.5 rounded-full bg-[#211C17] text-[#B8ADA0]/80 border border-[#393027] text-[9.5px] font-semibold">
+                  {song.tempo_bpm} BPM
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 pt-2 border-t border-[#393027]/60" onClick={(e) => e.stopPropagation()}>
+            <button
+              onClick={(e) => handlePlaySong(e, song)}
+              className="w-8 h-8 rounded-full bg-gradient-to-r from-[#FFC85C] to-[#E5AF45] hover:from-[#FFD57E] hover:to-[#E5AF45] text-[#100E0B] flex items-center justify-center shrink-0 shadow-[0_0_10px_rgba(229,175,69,0.25)] hover:scale-105 active:scale-95 transition-all cursor-pointer"
+              title="Play YouTube Video Reference"
+            >
+              <Play className="w-3.5 h-3.5 fill-[#100E0B] text-[#100E0B] ml-0.5" />
+            </button>
+
+            <button
+              onClick={() => setSongToAddToLineup(song)}
+              className="flex-1 py-1.5 px-2 rounded-xl bg-[#211C17] hover:bg-[#29231C] border border-[#E5AF45]/60 hover:border-[#E5AF45] text-[#FFF5E6] flex items-center justify-center gap-1 active:scale-95 transition-all cursor-pointer group/btn min-w-0"
+              title="Add to Lineup"
+            >
+              <UserPlus className="w-3.5 h-3.5 text-[#E5AF45] shrink-0" />
+              <span className="text-[11px] font-bold text-[#FFF5E6] group-hover/btn:text-[#E5AF45] truncate">
+                + Lineup
+              </span>
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    return (
+      <div
+        key={song.id}
+        onClick={() => setViewingSong(song)}
+        className={`bg-[#181510] hover:bg-[#1E1914] rounded-[22px] p-4 sm:p-5 border border-[#393027] hover:border-[#E5AF45]/50 shadow-sm relative transition-all cursor-pointer group ${
+          openMenuSongId === song.id ? 'z-30' : 'z-0'
+        }`}
+      >
+        <div className="absolute top-3.5 right-3.5 z-30" onClick={(e) => e.stopPropagation()}>
+          {renderSongMenu(song, false)}
+        </div>
+
+        <div className="pr-10 min-w-0">
+          <h3 className="text-base sm:text-[17px] font-bold text-[#FFF5E6] tracking-tight leading-snug group-hover:text-[#FFC85C] transition-colors truncate">
+            {song.title}
+          </h3>
+          <p className="text-xs sm:text-[13px] text-[#B8ADA0] font-medium mt-0.5 truncate">
+            {artistLabel}
+          </p>
+        </div>
+
+        <div className="flex items-center justify-between gap-2.5 mt-3 pt-0.5">
+          <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+            <span className="px-3 py-1 rounded-full bg-[#241F1A] text-[#B8ADA0] border border-[#393027] text-[11px] font-semibold tracking-wide">
+              {song.category}
+            </span>
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                openChords(song);
+              }}
+              className="px-3 py-1 rounded-full bg-[#14120F] text-[#E5AF45] border border-[#E5AF45]/50 shadow-[0_0_8px_rgba(229,175,69,0.12)] text-[11px] font-bold hover:scale-105 active:scale-95 transition-transform cursor-pointer"
+              title="Transpose & Chords"
+            >
+              Key: {song.original_key || 'C'}
+            </button>
+            {song.tempo_bpm && (
+              <span className="px-2.5 py-1 rounded-full bg-[#211C17] text-[#B8ADA0] border border-[#393027] text-[10px] font-semibold">
+                {song.tempo_bpm} BPM
+              </span>
+            )}
+            {hasLyrics && (
+              <span className="hidden sm:inline-block px-2 py-1 rounded-full bg-[#211C17]/70 text-[#79BB8B] border border-[#79BB8B]/25 text-[10px] font-bold">
+                Lyrics
+              </span>
+            )}
+            {hasChords && (
+              <span className="hidden sm:inline-block px-2 py-1 rounded-full bg-[#211C17]/70 text-[#E5AF45]/90 border border-[#E5AF45]/25 text-[10px] font-bold">
+                Chords
+              </span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2.5 shrink-0" onClick={(e) => e.stopPropagation()}>
+            <button
+              onClick={(e) => handlePlaySong(e, song)}
+              className="w-10 h-10 rounded-full bg-gradient-to-r from-[#FFC85C] to-[#E5AF45] hover:from-[#FFD57E] hover:to-[#E5AF45] text-[#100E0B] flex items-center justify-center shrink-0 shadow-[0_0_12px_rgba(229,175,69,0.3)] hover:scale-105 active:scale-95 transition-all cursor-pointer"
+              title="Play YouTube Video Reference"
+            >
+              <Play className="w-4 h-4 fill-[#100E0B] text-[#100E0B] ml-0.5" />
+            </button>
+
+            <button
+              onClick={() => setSongToAddToLineup(song)}
+              className="px-3 py-1.5 rounded-full bg-[#181510] hover:bg-[#211C17] border border-[#E5AF45]/70 hover:border-[#E5AF45] text-[#FFF5E6] flex items-center gap-1.5 active:scale-95 transition-all shadow-xs cursor-pointer group/btn"
+              title="Add to Lineup"
+            >
+              <UserPlus className="w-4 h-4 text-[#FFF5E6] group-hover/btn:text-[#E5AF45] shrink-0" />
+              <div className="text-left leading-none">
+                <span className="text-[10px] font-bold block text-[#FFF5E6] group-hover/btn:text-[#E5AF45] leading-tight">Add to</span>
+                <span className="text-[10px] font-bold block text-[#FFF5E6] group-hover/btn:text-[#E5AF45] leading-tight">Lineup</span>
+              </div>
+            </button>
+          </div>
+        </div>
+      </div>
     );
-    const matchesCat = selectedCategory === 'ALL' || s.category.toLowerCase() === selectedCategory.toLowerCase();
-    const matchesKey = selectedKey === 'ALL' || s.original_key === selectedKey;
-    return matchesSearch && matchesCat && matchesKey;
-  });
+  };
+
+  const renderSongListOrGrid = (items: Song[]) =>
+    viewMode === 'grid' ? (
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+        {items.map((song) => renderSongCard(song, true))}
+      </div>
+    ) : (
+      <div className="space-y-3">
+        {items.map((song) => renderSongCard(song, false))}
+      </div>
+    );
+
+  const showCategorySections = groupByCategory && selectedCategory === 'ALL' && groupedSections.length > 0;
 
   return (
     <div className="space-y-4 pb-20 md:pb-8 max-w-7xl mx-auto">
@@ -71,7 +352,7 @@ export const SongLibraryView: React.FC = () => {
         />
       )}
 
-      {/* Top Header: Music Squircle with Amber Glow + Title & Subtitle */}
+      {/* Top Header */}
       <div className="flex items-center gap-3.5">
         <div className="w-14 h-14 rounded-[22px] bg-[#181510] border border-[#E5AF45]/40 shadow-[0_0_18px_rgba(229,175,69,0.22)] flex items-center justify-center shrink-0">
           <Music className="w-7 h-7 text-[#E5AF45]" />
@@ -81,7 +362,7 @@ export const SongLibraryView: React.FC = () => {
             Song Library
           </h1>
           <p className="text-xs text-[#B8ADA0] mt-0.5 leading-snug">
-            {songs.length} worship songs cataloged with lyrics, keys, chords & YouTube references
+            {songs.length} worship songs organized by category, keys, lyrics & chords
           </p>
         </div>
       </div>
@@ -107,7 +388,6 @@ export const SongLibraryView: React.FC = () => {
 
       {/* Search & Filter Controls Container */}
       <div className="bg-[#181510] p-3 sm:p-4 rounded-[24px] border border-[#393027] space-y-3 shadow-sm">
-        {/* Search Input Bar */}
         <div className="relative">
           <Search className="w-4 h-4 text-[#B8ADA0] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
@@ -119,22 +399,38 @@ export const SongLibraryView: React.FC = () => {
           />
         </div>
 
-        {/* Filter Controls Row */}
         <div className="flex items-center justify-between gap-2 flex-wrap">
-          {/* Key Selector Pill */}
-          <div className="relative">
-            <select
-              value={selectedKey}
-              onChange={(e) => setSelectedKey(e.target.value)}
-              className="appearance-none bg-[#211C17] border border-[#393027] hover:border-[#E5AF45]/40 text-xs font-bold text-[#FFF5E6] pl-3.5 pr-8 py-2 rounded-xl focus:outline-none cursor-pointer shadow-2xs"
+          <div className="flex items-center gap-2 flex-wrap">
+            {/* Key Selector Pill */}
+            <div className="relative">
+              <select
+                value={selectedKey}
+                onChange={(e) => setSelectedKey(e.target.value)}
+                className="appearance-none bg-[#211C17] border border-[#393027] hover:border-[#E5AF45]/40 text-xs font-bold text-[#FFF5E6] pl-3.5 pr-8 py-2 rounded-xl focus:outline-none cursor-pointer shadow-2xs"
+              >
+                {KEYS.map((k) => (
+                  <option key={k} value={k} className="bg-[#211C17] text-[#FFF5E6]">
+                    {k === 'ALL' ? 'Key: All Keys' : `Key: ${k}`}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="w-3.5 h-3.5 text-[#B8ADA0] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            </div>
+
+            {/* Group by Category / A-Z Toggle */}
+            <button
+              type="button"
+              onClick={() => setGroupByCategory((prev) => !prev)}
+              className={`px-3 py-2 rounded-xl text-xs font-bold border flex items-center gap-1.5 transition-all cursor-pointer ${
+                groupByCategory
+                  ? 'bg-[#211C17] text-[#E5AF45] border-[#E5AF45]/50'
+                  : 'bg-[#211C17] text-[#B8ADA0] border-[#393027] hover:text-[#FFF5E6]'
+              }`}
+              title="Toggle Category Grouping vs A-Z"
             >
-              {KEYS.map((k) => (
-                <option key={k} value={k} className="bg-[#211C17] text-[#FFF5E6]">
-                  {k === 'ALL' ? 'Key: All Keys' : `Key: ${k}`}
-                </option>
-              ))}
-            </select>
-            <ChevronDown className="w-3.5 h-3.5 text-[#B8ADA0] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              {groupByCategory ? <Layers className="w-3.5 h-3.5" /> : <ArrowUpDown className="w-3.5 h-3.5" />}
+              <span>{groupByCategory ? 'Grouped' : 'A–Z'}</span>
+            </button>
           </div>
 
           {/* View Mode Toggle (List / Grid) */}
@@ -232,298 +528,27 @@ export const SongLibraryView: React.FC = () => {
             Clear Filters
           </button>
         </div>
-      ) : viewMode === 'grid' ? (
-        /* GRID VIEW: Responsive 2-column on mobile, 3-col on tablet, 4-col on desktop */
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-          {filteredSongs.map((song) => {
-            const hasVideo = !!song.youtube_url;
-
-            const handlePlay = (e: React.MouseEvent) => {
-              e.stopPropagation();
-              if (hasVideo) {
-                playVideo(song.title, song.youtube_url!);
-              } else {
-                const searchUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(
-                  `${song.title} ${song.artist || ''} worship song`
-                )}`;
-                playVideo(song.title, searchUrl);
-              }
-            };
-
-            return (
-              <div
-                key={song.id}
-                onClick={() => setViewingSong(song)}
-                className={`bg-[#181510] hover:bg-[#1E1914] rounded-[22px] p-3.5 sm:p-4 border border-[#393027] hover:border-[#E5AF45]/50 shadow-sm relative transition-all cursor-pointer group flex flex-col justify-between ${
-                  openMenuSongId === song.id ? 'z-30' : 'z-0'
-                }`}
-              >
-                {/* Top Row: Key Badge on Left + 3-dots Menu on Right */}
-                <div className="flex items-center justify-between gap-1.5 mb-2.5">
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      openChords(song);
-                    }}
-                    className="px-2.5 py-0.5 rounded-full bg-[#14120F] text-[#E5AF45] border border-[#E5AF45]/50 shadow-[0_0_8px_rgba(229,175,69,0.12)] text-[10px] font-bold hover:scale-105 active:scale-95 transition-transform cursor-pointer shrink-0"
-                    title="Transpose & Chords"
-                  >
-                    Key: {song.original_key || 'C'}
-                  </button>
-
-                  {/* 3-dots Menu Button */}
-                  <div className="relative" onClick={(e) => e.stopPropagation()}>
-                    <button
-                      onClick={() => setOpenMenuSongId(openMenuSongId === song.id ? null : song.id)}
-                      className="p-1 rounded-full text-[#B8ADA0] hover:text-[#FFF5E6] hover:bg-[#29231C] transition-colors cursor-pointer"
-                      title="Song Options"
-                    >
-                      <MoreVertical className="w-4 h-4" />
-                    </button>
-
-                    {/* Dropdown Menu */}
-                    {openMenuSongId === song.id && (
-                      <div className="absolute right-0 top-7 w-44 bg-[#211C17] border border-[#393027] rounded-2xl shadow-2xl py-1.5 z-40 animate-fade-in text-xs">
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setViewingSong(song);
-                            setOpenMenuSongId(null);
-                          }}
-                          className="w-full text-left px-3 py-2 text-[#FFF5E6] hover:bg-[#29231C] hover:text-[#E5AF45] flex items-center gap-2 transition-colors cursor-pointer"
-                        >
-                          <Eye className="w-3.5 h-3.5 text-[#E5AF45]" />
-                          <span>View Details & Lyrics</span>
-                        </button>
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            openChords(song);
-                            setOpenMenuSongId(null);
-                          }}
-                          className="w-full text-left px-3 py-2 text-[#FFF5E6] hover:bg-[#29231C] hover:text-[#E5AF45] flex items-center gap-2 transition-colors cursor-pointer"
-                        >
-                          <FileMusic className="w-3.5 h-3.5 text-[#E5AF45]" />
-                          <span>Chords & Transposer</span>
-                        </button>
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setEditingSong(song);
-                            setOpenMenuSongId(null);
-                          }}
-                          className="w-full text-left px-3 py-2 text-[#FFF5E6] hover:bg-[#29231C] hover:text-[#E5AF45] flex items-center gap-2 transition-colors cursor-pointer"
-                        >
-                          <Edit3 className="w-3.5 h-3.5 text-[#E5AF45]" />
-                          <span>Edit Song</span>
-                        </button>
-                        <div className="my-1 border-t border-[#393027]" />
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setOpenMenuSongId(null);
-                            if (window.confirm(`Are you sure you want to delete "${song.title}" from the song library?`)) {
-                              deleteSong(song.id);
-                            }
-                          }}
-                          className="w-full text-left px-3 py-2 text-[#E57373] hover:bg-[#29231C] flex items-center gap-2 transition-colors cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5 text-[#E57373]" />
-                          <span>Delete Song</span>
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* Middle: Title, Artist, and Category */}
-                <div className="min-w-0 mb-3 flex-1">
-                  <h3 className="text-sm sm:text-base font-bold text-[#FFF5E6] tracking-tight leading-snug group-hover:text-[#FFC85C] transition-colors line-clamp-2">
-                    {song.title}
-                  </h3>
-                  <p className="text-[11px] sm:text-xs text-[#B8ADA0] font-medium mt-1 truncate">
-                    {song.artist?.trim() ? song.artist : (song.composer?.trim() ? song.composer : 'Worship Team Repertoire')}
-                  </p>
-                  <div className="mt-2">
-                    <span className="px-2.5 py-0.5 rounded-full bg-[#241F1A] text-[#B8ADA0] border border-[#393027] text-[10px] font-semibold tracking-wide inline-block truncate max-w-full">
-                      {song.category}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Bottom Row Actions in Grid: Play Icon Button + Compact Add to Lineup Button */}
-                <div className="flex items-center gap-2 pt-2 border-t border-[#393027]/60" onClick={(e) => e.stopPropagation()}>
-                  <button
-                    onClick={handlePlay}
-                    className="w-8 h-8 rounded-full bg-gradient-to-r from-[#FFC85C] to-[#E5AF45] hover:from-[#FFD57E] hover:to-[#E5AF45] text-[#100E0B] flex items-center justify-center shrink-0 shadow-[0_0_10px_rgba(229,175,69,0.25)] hover:scale-105 active:scale-95 transition-all cursor-pointer"
-                    title="Play YouTube Video Reference"
-                  >
-                    <Play className="w-3.5 h-3.5 fill-[#100E0B] text-[#100E0B] ml-0.5" />
-                  </button>
-
-                  <button
-                    onClick={() => setSongToAddToLineup(song)}
-                    className="flex-1 py-1.5 px-2 rounded-xl bg-[#211C17] hover:bg-[#29231C] border border-[#E5AF45]/60 hover:border-[#E5AF45] text-[#FFF5E6] flex items-center justify-center gap-1 active:scale-95 transition-all cursor-pointer group/btn min-w-0"
-                    title="Add to Lineup"
-                  >
-                    <UserPlus className="w-3.5 h-3.5 text-[#E5AF45] shrink-0" />
-                    <span className="text-[11px] font-bold text-[#FFF5E6] group-hover/btn:text-[#E5AF45] truncate">
-                      + Lineup
-                    </span>
-                  </button>
-                </div>
+      ) : showCategorySections ? (
+        <div className="space-y-6">
+          {groupedSections.map((section) => (
+            <section key={section.categoryName} className="space-y-3">
+              <div className="flex items-center gap-2.5 px-1">
+                <div className="w-2 h-2 rounded-full bg-[#E5AF45] shadow-[0_0_8px_rgba(229,175,69,0.6)] shrink-0" />
+                <h2 className="text-xs sm:text-sm font-black uppercase tracking-wider text-[#FFF5E6]">
+                  {section.categoryName}
+                </h2>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-[#E5AF45]/15 text-[#FFC85C] border border-[#E5AF45]/30">
+                  {section.items.length}
+                </span>
+                <div className="h-[1px] flex-1 bg-gradient-to-r from-[#393027] to-transparent" />
               </div>
-            );
-          })}
+
+              {renderSongListOrGrid(section.items)}
+            </section>
+          ))}
         </div>
       ) : (
-        /* LIST VIEW: Wide 1-column layout (user's preferred table view) */
-        <div className="space-y-3">
-          {filteredSongs.map((song) => {
-            const hasVideo = !!song.youtube_url;
-
-            const handlePlay = (e: React.MouseEvent) => {
-              e.stopPropagation();
-              if (hasVideo) {
-                playVideo(song.title, song.youtube_url!);
-              } else {
-                const searchUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(
-                  `${song.title} ${song.artist || ''} worship song`
-                )}`;
-                playVideo(song.title, searchUrl);
-              }
-            };
-
-            return (
-              <div
-                key={song.id}
-                onClick={() => setViewingSong(song)}
-                className={`bg-[#181510] hover:bg-[#1E1914] rounded-[22px] p-4 sm:p-5 border border-[#393027] hover:border-[#E5AF45]/50 shadow-sm relative transition-all cursor-pointer group ${
-                  openMenuSongId === song.id ? 'z-30' : 'z-0'
-                }`}
-              >
-                {/* Top Right: 3-dots Menu Button */}
-                <div className="absolute top-3.5 right-3.5 z-30" onClick={(e) => e.stopPropagation()}>
-                  <button
-                    onClick={() => setOpenMenuSongId(openMenuSongId === song.id ? null : song.id)}
-                    className="p-1 rounded-full text-[#B8ADA0] hover:text-[#FFF5E6] hover:bg-[#29231C] transition-colors cursor-pointer"
-                    title="Song Options"
-                  >
-                    <MoreVertical className="w-5 h-5" />
-                  </button>
-
-                  {/* Dropdown Menu */}
-                  {openMenuSongId === song.id && (
-                    <div className="absolute right-0 top-8 w-48 bg-[#211C17] border border-[#393027] rounded-2xl shadow-2xl py-1.5 z-40 animate-fade-in text-xs">
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setViewingSong(song);
-                          setOpenMenuSongId(null);
-                        }}
-                        className="w-full text-left px-3.5 py-2 text-[#FFF5E6] hover:bg-[#29231C] hover:text-[#E5AF45] flex items-center gap-2 transition-colors cursor-pointer"
-                      >
-                        <Eye className="w-4 h-4 text-[#E5AF45]" />
-                        <span>View Details & Lyrics</span>
-                      </button>
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          openChords(song);
-                          setOpenMenuSongId(null);
-                        }}
-                        className="w-full text-left px-3.5 py-2 text-[#FFF5E6] hover:bg-[#29231C] hover:text-[#E5AF45] flex items-center gap-2 transition-colors cursor-pointer"
-                      >
-                        <FileMusic className="w-4 h-4 text-[#E5AF45]" />
-                        <span>Chords & Transposer</span>
-                      </button>
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setEditingSong(song);
-                          setOpenMenuSongId(null);
-                        }}
-                        className="w-full text-left px-3.5 py-2 text-[#FFF5E6] hover:bg-[#29231C] hover:text-[#E5AF45] flex items-center gap-2 transition-colors cursor-pointer"
-                      >
-                        <Edit3 className="w-4 h-4 text-[#E5AF45]" />
-                        <span>Edit Song</span>
-                      </button>
-                      <div className="my-1 border-t border-[#393027]" />
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setOpenMenuSongId(null);
-                          if (window.confirm(`Are you sure you want to delete "${song.title}" from the song library?`)) {
-                            deleteSong(song.id);
-                          }
-                        }}
-                        className="w-full text-left px-3.5 py-2 text-[#E57373] hover:bg-[#29231C] flex items-center gap-2 transition-colors cursor-pointer"
-                      >
-                        <Trash2 className="w-4 h-4 text-[#E57373]" />
-                        <span>Delete Song</span>
-                      </button>
-                    </div>
-                  )}
-                </div>
-
-                {/* Song Title & Artist (Organized cleanly, always visible, zero overlap) */}
-                <div className="pr-10 min-w-0">
-                  <h3 className="text-base sm:text-[17px] font-bold text-[#FFF5E6] tracking-tight leading-snug group-hover:text-[#FFC85C] transition-colors truncate">
-                    {song.title}
-                  </h3>
-                  <p className="text-xs sm:text-[13px] text-[#B8ADA0] font-medium mt-0.5 truncate">
-                    {song.artist?.trim() ? song.artist : (song.composer?.trim() ? song.composer : 'Worship Team Repertoire')}
-                  </p>
-                </div>
-
-                {/* Bottom Row: Badges (Category & Key) on Left + Action Buttons on Right */}
-                <div className="flex items-center justify-between gap-2.5 mt-3 pt-0.5">
-                  {/* Badges: Category & Key */}
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="px-3 py-1 rounded-full bg-[#241F1A] text-[#B8ADA0] border border-[#393027] text-[11px] font-semibold tracking-wide">
-                      {song.category}
-                    </span>
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        openChords(song);
-                      }}
-                      className="px-3 py-1 rounded-full bg-[#14120F] text-[#E5AF45] border border-[#E5AF45]/50 shadow-[0_0_8px_rgba(229,175,69,0.12)] text-[11px] font-bold hover:scale-105 active:scale-95 transition-transform cursor-pointer"
-                      title="Transpose & Chords"
-                    >
-                      Key: {song.original_key || 'C'}
-                    </button>
-                  </div>
-
-                  {/* Right Actions: Circular Play Button & "Add to Lineup" Pill Button */}
-                  <div className="flex items-center gap-2.5 shrink-0" onClick={(e) => e.stopPropagation()}>
-                    {/* Circular Play Button */}
-                    <button
-                      onClick={handlePlay}
-                      className="w-10 h-10 rounded-full bg-gradient-to-r from-[#FFC85C] to-[#E5AF45] hover:from-[#FFD57E] hover:to-[#E5AF45] text-[#100E0B] flex items-center justify-center shrink-0 shadow-[0_0_12px_rgba(229,175,69,0.3)] hover:scale-105 active:scale-95 transition-all cursor-pointer"
-                      title="Play YouTube Video Reference"
-                    >
-                      <Play className="w-4 h-4 fill-[#100E0B] text-[#100E0B] ml-0.5" />
-                    </button>
-
-                    {/* Add to Lineup Pill Button */}
-                    <button
-                      onClick={() => setSongToAddToLineup(song)}
-                      className="px-3 py-1.5 rounded-full bg-[#181510] hover:bg-[#211C17] border border-[#E5AF45]/70 hover:border-[#E5AF45] text-[#FFF5E6] flex items-center gap-1.5 active:scale-95 transition-all shadow-xs cursor-pointer group/btn"
-                      title="Add to Lineup"
-                    >
-                      <UserPlus className="w-4 h-4 text-[#FFF5E6] group-hover/btn:text-[#E5AF45] shrink-0" />
-                      <div className="text-left leading-none">
-                        <span className="text-[10px] font-bold block text-[#FFF5E6] group-hover/btn:text-[#E5AF45] leading-tight">Add to</span>
-                        <span className="text-[10px] font-bold block text-[#FFF5E6] group-hover/btn:text-[#E5AF45] leading-tight">Lineup</span>
-                      </div>
-                    </button>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
+        renderSongListOrGrid(filteredSongs)
       )}
 
       {/* Modals */}
