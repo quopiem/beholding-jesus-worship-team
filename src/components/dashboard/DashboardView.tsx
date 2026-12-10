@@ -18,10 +18,14 @@ import {
   CalendarPlus,
   Megaphone,
   History,
-  AlertCircle
+  AlertCircle,
+  Eye,
+  EyeOff,
+  RefreshCw,
+  BookOpen
 } from 'lucide-react';
 import { useWorship } from '../../context/WorshipContext';
-import { ServiceLineup } from '../../types';
+import { ServiceLineup, TeamMember } from '../../types';
 import { LineupShareModal } from '../lineups/LineupShareModal';
 import { FullLineupCard } from './FullLineupCard';
 import { UpcomingServicesList } from './UpcomingServicesList';
@@ -54,6 +58,53 @@ function formatServiceDate(dateStr?: string, timeStr?: string): string {
   }
 }
 
+const AVAILABILITY_ORDER: TeamMember['availability'][] = [
+  'Available',
+  'Rehearsal Only',
+  'Traveling',
+  'On Break'
+];
+
+const WORSHIP_VERSES = [
+  { ref: 'John 4:24', text: 'Worship the Father in spirit and in truth.' },
+  { ref: 'Psalm 95:1', text: 'Come, let us sing for joy to the Lord.' },
+  { ref: 'Colossians 3:16', text: 'Sing to God with gratitude in your hearts.' },
+  { ref: 'Psalm 100:2', text: 'Worship the Lord with gladness; come with joyful songs.' },
+  { ref: 'Hebrews 12:28', text: 'Worship God acceptably with reverence and awe.' },
+];
+
+function getTimeGreeting(now: Date): string {
+  const hr = now.getHours();
+  if (hr < 12) return 'Good Morning';
+  if (hr < 18) return 'Good Afternoon';
+  return 'Good Evening';
+}
+
+function getAvailabilityPillStyle(status: TeamMember['availability']) {
+  switch (status) {
+    case 'Available':
+      return {
+        dot: 'bg-[#79BB8B]',
+        badge: 'bg-emerald-950/75 text-[#79BB8B] border-[#79BB8B]/40 hover:border-[#79BB8B]',
+      };
+    case 'Rehearsal Only':
+      return {
+        dot: 'bg-blue-400',
+        badge: 'bg-blue-950/75 text-blue-300 border-blue-400/40 hover:border-blue-300',
+      };
+    case 'Traveling':
+      return {
+        dot: 'bg-[#FFC85C]',
+        badge: 'bg-amber-950/75 text-[#FFC85C] border-[#FFC85C]/40 hover:border-[#FFC85C]',
+      };
+    default:
+      return {
+        dot: 'bg-[#B8ADA0]',
+        badge: 'bg-[#211C17]/85 text-[#B8ADA0] border-[#393027] hover:border-[#B8ADA0]',
+      };
+  }
+}
+
 export const DashboardView: React.FC = () => {
   const {
     songs,
@@ -65,6 +116,9 @@ export const DashboardView: React.FC = () => {
     activities,
     saveAnnouncement,
     duplicateLineup,
+    saveMember,
+    setCurrentUser,
+    setIsAuthModalOpen,
     setActiveModule,
     setActiveLineupId,
     openCreateLineup,
@@ -75,6 +129,8 @@ export const DashboardView: React.FC = () => {
 
   const [sharingLineup, setSharingLineup] = useState<ServiceLineup | null>(null);
   const [isAddingAnnouncement, setIsAddingAnnouncement] = useState(false);
+  const [isPhotoPeek, setIsPhotoPeek] = useState(false);
+  const [verseIdx, setVerseIdx] = useState(() => new Date().getDate() % WORSHIP_VERSES.length);
 
   // Real-time timer to trigger automatic promotion/rotation the exact second a service reaches its end time
   const [currentTime, setCurrentTime] = useState(() => new Date());
@@ -112,49 +168,260 @@ export const DashboardView: React.FC = () => {
     setActiveModule('lineups');
   };
 
+  // Interactive Welcome Banner helpers
+  const liveMemberRecord = members.find((m) => m.id === currentUser?.id) || currentUser;
+  const rawName = (liveMemberRecord?.name || 'Team').trim();
+  const nameParts = rawName.split(/\s+/);
+  const displayName = nameParts.length >= 3 ? `${nameParts[0]} ${nameParts[1]}` : nameParts[0] || 'Team';
+  const rawRole = (liveMemberRecord?.role_title || '').trim();
+  const displayRole =
+    rawRole && !['random', 'test', 'none', 'n/a', 'na', '-'].includes(rawRole.toLowerCase())
+      ? rawRole
+      : 'Worship Team';
+  const userAvailability: TeamMember['availability'] = liveMemberRecord?.availability || 'Available';
+  const availStyle = getAvailabilityPillStyle(userAvailability);
+  const greetingLabel = getTimeGreeting(currentTime);
+  const currentVerse = WORSHIP_VERSES[verseIdx % WORSHIP_VERSES.length];
+
+  const isUserAssignedNext = Boolean(
+    primaryLineup &&
+      (primaryLineup.worship_leader_id === liveMemberRecord?.id ||
+        primaryLineup.worship_leaders?.some((l) => l.id === liveMemberRecord?.id) ||
+        primaryLineup.assigned_vocalists?.some((v) => v.id === liveMemberRecord?.id))
+  );
+
+  const nextShortLabel = primaryLineup
+    ? isUserAssignedNext
+      ? "You're On Deck"
+      : `${primaryLineup.service_date.slice(5)} • ${primaryLineup.songs.length} Songs`
+    : 'Plan Lineup';
+
+  const handleCycleAvailability = () => {
+    if (!liveMemberRecord) return;
+    const idx = AVAILABILITY_ORDER.indexOf(userAvailability);
+    const nextStatus = AVAILABILITY_ORDER[(idx + 1) % AVAILABILITY_ORDER.length];
+    const updatedMember: TeamMember = {
+      ...liveMemberRecord,
+      availability: nextStatus
+    };
+    setCurrentUser(updatedMember);
+    if (members.some((m) => m.id === updatedMember.id)) {
+      saveMember(updatedMember);
+    }
+  };
+
+  const handleCycleVerse = () => {
+    setVerseIdx((prev) => (prev + 1) % WORSHIP_VERSES.length);
+  };
+
+  const handleOpenNextService = () => {
+    if (primaryLineup) {
+      setActiveLineupId(primaryLineup.id);
+      setActiveModule('lineups');
+    } else {
+      handleCreateLineup();
+    }
+  };
+
   return (
     <div className="space-y-6 pb-20 md:pb-8 max-w-7xl mx-auto">
       {/* =========================================================================
-          DESKTOP HERO BANNER
+          DESKTOP INTERACTIVE WELCOME HERO BANNER (Face-Safe Layout)
          ========================================================================= */}
-      <div className="hidden md:block relative overflow-hidden rounded-3xl border border-[#393027] shadow-card bg-[#181510] min-h-[210px] text-[#FFF5E6]">
-        <div 
-          className="absolute inset-0 bg-cover bg-[center_20%]"
+      <div className="hidden md:block group relative overflow-hidden rounded-3xl border border-[#393027] hover:border-[#E5AF45]/45 shadow-card bg-[#181510] min-h-[228px] text-[#FFF5E6] transition-colors duration-300">
+        <div
+          className="absolute inset-0 bg-cover bg-[center_20%] transition-transform duration-700 ease-out group-hover:scale-[1.02]"
           style={{ backgroundImage: `url('/images/team_welcome_hero.jpg')` }}
         />
-        <div className="absolute inset-0 bg-gradient-to-r from-[#100E0B]/95 via-[#100E0B]/75 via-45% to-black/30" />
+        {/* Left-anchored gradient keeps team faces on the right bright & visible; fades out completely in Photo Peek mode */}
+        <div
+          className={`absolute inset-0 bg-gradient-to-r from-[#100E0B]/95 via-[#100E0B]/70 via-42% to-transparent transition-opacity duration-300 ${
+            isPhotoPeek ? 'opacity-0' : 'opacity-100'
+          }`}
+        />
 
-        <div className="relative z-10 p-7 sm:p-9 flex flex-col justify-center h-full max-w-xl">
-          <span className="text-[#E5AF45] text-[11px] tracking-widest uppercase font-bold drop-shadow-xs">
-            Welcome to
-          </span>
-          <h1 className="text-2xl sm:text-[28px] font-extrabold tracking-tight text-[#FFF5E6] mt-1 leading-snug drop-shadow-sm">
-            Beholding Jesus Worship Team
-          </h1>
-          <p className="text-[#B8ADA0] text-xs sm:text-[13px] italic font-serif mt-1.5 tracking-wide drop-shadow-xs">
-            Plan. Prepare. Worship.
-          </p>
+        {/* Top-Right Photo Peek Toggle (Always reachable without covering faces) */}
+        <button
+          type="button"
+          onClick={() => setIsPhotoPeek((prev) => !prev)}
+          className="absolute top-4 right-4 z-20 px-3 py-1.5 rounded-full bg-[#100E0B]/75 hover:bg-[#100E0B] backdrop-blur-md border border-[#E5AF45]/35 text-[11px] font-bold text-[#FFF5E6] hover:text-[#FFC85C] flex items-center gap-1.5 transition-all cursor-pointer shadow-sm"
+          title={isPhotoPeek ? 'Show Welcome Controls' : 'View Full Team Photo'}
+        >
+          {isPhotoPeek ? <EyeOff className="w-3.5 h-3.5 text-[#E5AF45]" /> : <Eye className="w-3.5 h-3.5 text-[#E5AF45]" />}
+          <span>{isPhotoPeek ? 'Show Controls' : 'View Photo'}</span>
+        </button>
+
+        {/* Left Content Column (Never covers faces on right) */}
+        <div
+          className={`relative z-10 p-7 sm:p-8 flex flex-col justify-between min-h-[228px] max-w-lg transition-all duration-300 ${
+            isPhotoPeek ? 'opacity-0 pointer-events-none translate-y-1' : 'opacity-100'
+          }`}
+        >
+          <div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-[#E5AF45] text-[11px] tracking-widest uppercase font-bold drop-shadow-xs">
+                {greetingLabel}
+              </span>
+              <button
+                type="button"
+                onClick={() => setIsAuthModalOpen(true)}
+                className="px-2 py-0.5 rounded-full bg-[#211C17]/85 hover:bg-[#29231C] border border-[#E5AF45]/30 text-[10px] font-bold text-[#FFC85C] transition-colors cursor-pointer"
+                title="View or switch account"
+              >
+                {displayRole}
+              </button>
+            </div>
+
+            <h1 className="text-2xl sm:text-[28px] font-extrabold tracking-tight text-[#FFF5E6] mt-1 leading-snug drop-shadow-sm">
+              Welcome, {displayName}!
+            </h1>
+            <p className="text-xs font-semibold text-[#E5AF45]/90 mt-0.5 drop-shadow-xs">
+              Beholding Jesus Worship Team
+            </p>
+
+            {/* Tappable Worship Verse Pill */}
+            <button
+              type="button"
+              onClick={handleCycleVerse}
+              className="mt-2 inline-flex items-center gap-1.5 text-left text-[#B8ADA0] hover:text-[#FFF5E6] text-xs italic font-serif transition-colors cursor-pointer group/verse"
+              title="Tap to see another worship verse"
+            >
+              <BookOpen className="w-3.5 h-3.5 text-[#E5AF45] shrink-0" />
+              <span>
+                "{currentVerse.text}" — <strong className="not-italic text-[#E5AF45]">{currentVerse.ref}</strong>
+              </span>
+            </button>
+          </div>
+
+          {/* Interactive Action Pills Row */}
+          <div className="flex items-center gap-2 flex-wrap pt-4">
+            <button
+              type="button"
+              onClick={handleCycleAvailability}
+              className={`px-3 py-1.5 rounded-full text-[11px] font-bold border backdrop-blur-md flex items-center gap-1.5 transition-all cursor-pointer active:scale-95 ${availStyle.badge}`}
+              title="Tap to update your availability status"
+            >
+              <span className={`w-2 h-2 rounded-full ${availStyle.dot}`} />
+              <span>{userAvailability}</span>
+              <RefreshCw className="w-3 h-3 opacity-70" />
+            </button>
+
+            <button
+              type="button"
+              onClick={handleOpenNextService}
+              className="px-3 py-1.5 rounded-full text-[11px] font-bold bg-[#211C17]/85 hover:bg-[#29231C] text-[#FFF5E6] border border-[#E5AF45]/40 hover:border-[#E5AF45] backdrop-blur-md flex items-center gap-1.5 transition-all cursor-pointer active:scale-95"
+            >
+              <Calendar className="w-3.5 h-3.5 text-[#E5AF45]" />
+              <span>{nextShortLabel}</span>
+              <ArrowRight className="w-3 h-3 text-[#E5AF45]" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveModule('vocalists')}
+              className="px-3 py-1.5 rounded-full text-[11px] font-bold bg-[#211C17]/85 hover:bg-[#29231C] text-[#FFF5E6] border border-[#393027] hover:border-[#E5AF45]/40 backdrop-blur-md flex items-center gap-1.5 transition-all cursor-pointer active:scale-95"
+            >
+              <Users className="w-3.5 h-3.5 text-[#E5AF45]" />
+              <span>Team ({members.length})</span>
+            </button>
+          </div>
         </div>
       </div>
 
       {/* =========================================================================
-          MOBILE HERO & NEXT SERVICE CARDS
+          MOBILE INTERACTIVE HERO & NEXT SERVICE CARDS (Faces Kept Clear Above)
          ========================================================================= */}
       <div className="block md:hidden space-y-4">
         {/* Mobile Hero Banner */}
-        <div className="relative overflow-hidden rounded-3xl border border-[#393027] shadow-card bg-[#181510] p-5 text-[#FFF5E6] min-h-[170px] flex flex-col justify-end">
-          <div 
-            className="absolute inset-0 bg-cover bg-[center_18%]"
+        <div className="relative overflow-hidden rounded-3xl border border-[#393027] shadow-card bg-[#181510] text-[#FFF5E6] min-h-[240px] flex flex-col justify-between p-4">
+          <div
+            className="absolute inset-0 bg-cover bg-[center_14%] transition-transform duration-700"
             style={{ backgroundImage: `url('/images/team_welcome_hero.jpg')` }}
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/45 via-40% to-transparent" />
-          <div className="relative z-10">
-            <h2 className="text-xl font-bold text-[#FFF5E6] leading-tight drop-shadow-sm">
-              Welcome Team!
-            </h2>
-            <p className="text-xs text-[#E5AF45] italic font-serif mt-0.5 drop-shadow-xs">
-              Together in Worship
-            </p>
+          {/* Bottom-only gradient keeps all team faces visible in the upper area */}
+          <div
+            className={`absolute inset-0 bg-gradient-to-t from-[#100E0B]/95 via-[#100E0B]/55 via-40% to-transparent transition-opacity duration-300 ${
+              isPhotoPeek ? 'opacity-0' : 'opacity-100'
+            }`}
+          />
+
+          {/* Compact Top Corners: Role Chip (left) + Photo Peek Toggle (right) */}
+          <div className="relative z-20 flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => setIsAuthModalOpen(true)}
+              className={`px-2.5 py-1 rounded-full bg-[#100E0B]/70 backdrop-blur-md border border-[#E5AF45]/30 text-[10px] font-bold text-[#FFC85C] transition-opacity duration-300 cursor-pointer ${
+                isPhotoPeek ? 'opacity-0 pointer-events-none' : 'opacity-100'
+              }`}
+            >
+              {displayRole}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setIsPhotoPeek((prev) => !prev)}
+              className="px-2.5 py-1 rounded-full bg-[#100E0B]/70 backdrop-blur-md border border-[#E5AF45]/35 text-[10px] font-bold text-[#FFF5E6] flex items-center gap-1 cursor-pointer active:scale-95"
+            >
+              {isPhotoPeek ? <EyeOff className="w-3 h-3 text-[#E5AF45]" /> : <Eye className="w-3 h-3 text-[#E5AF45]" />}
+              <span>{isPhotoPeek ? 'Show Info' : 'Photo'}</span>
+            </button>
+          </div>
+
+          {/* Compact Bottom Bar: Personalized Welcome + 1-Tap Controls */}
+          <div
+            className={`relative z-10 pt-14 space-y-2 transition-all duration-300 ${
+              isPhotoPeek ? 'opacity-0 pointer-events-none translate-y-2' : 'opacity-100'
+            }`}
+          >
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-widest text-[#E5AF45] drop-shadow-xs">
+                {greetingLabel} • Beholding Jesus Worship Team
+              </p>
+              <h2 className="text-xl font-extrabold text-[#FFF5E6] leading-tight drop-shadow-sm mt-0.5">
+                Welcome, {displayName}!
+              </h2>
+              <button
+                type="button"
+                onClick={handleCycleVerse}
+                className="mt-0.5 text-[11px] text-[#B8ADA0] italic font-serif flex items-center gap-1 text-left cursor-pointer"
+              >
+                <BookOpen className="w-3 h-3 text-[#E5AF45] shrink-0" />
+                <span className="truncate max-w-[305px]">
+                  "{currentVerse.text}" — <strong className="not-italic text-[#E5AF45]">{currentVerse.ref}</strong>
+                </span>
+              </button>
+            </div>
+
+            {/* Single Organized Interactive Pill Row on Phone */}
+            <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
+              <button
+                type="button"
+                onClick={handleCycleAvailability}
+                className={`px-2.5 py-1 rounded-full text-[10.5px] font-bold border backdrop-blur-md flex items-center gap-1.5 transition-all cursor-pointer active:scale-95 ${availStyle.badge}`}
+              >
+                <span className={`w-1.5 h-1.5 rounded-full ${availStyle.dot}`} />
+                <span>{userAvailability}</span>
+                <RefreshCw className="w-2.5 h-2.5 opacity-75" />
+              </button>
+
+              <button
+                type="button"
+                onClick={handleOpenNextService}
+                className="px-2.5 py-1 rounded-full text-[10.5px] font-bold bg-[#211C17]/85 text-[#FFF5E6] border border-[#E5AF45]/40 backdrop-blur-md flex items-center gap-1 transition-all cursor-pointer active:scale-95"
+              >
+                <Calendar className="w-3 h-3 text-[#E5AF45]" />
+                <span>{nextShortLabel}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveModule('vocalists')}
+                className="px-2.5 py-1 rounded-full text-[10.5px] font-bold bg-[#211C17]/85 text-[#FFF5E6] border border-[#393027] backdrop-blur-md flex items-center gap-1 transition-all cursor-pointer active:scale-95"
+              >
+                <Users className="w-3 h-3 text-[#E5AF45]" />
+                <span>Team ({members.length})</span>
+              </button>
+            </div>
           </div>
         </div>
 
