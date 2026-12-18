@@ -29,6 +29,7 @@ export type AppModule =
   | 'resources';
 
 interface WorshipContextType {
+  isOnline: boolean;
   // Navigation & View State
   activeModule: AppModule;
   setActiveModule: (module: AppModule) => void;
@@ -168,8 +169,21 @@ export const WorshipProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const unreadNotifCount = notifications.filter(n => !n.is_read).length;
 
+  const [isOnline, setIsOnline] = useState(() => navigator.onLine);
+  useEffect(() => {
+    const update = () => setIsOnline(navigator.onLine);
+    window.addEventListener('online', update);
+    window.addEventListener('offline', update);
+    update();
+    return () => {
+      window.removeEventListener('online', update);
+      window.removeEventListener('offline', update);
+    };
+  }, []);
+
   // Multi-device real-time sync with Supabase
   useEffect(() => {
+    if (!isOnline) return;
     let lastPullTime = 0;
 
     // 1. Initial & On-Demand Pull
@@ -281,7 +295,7 @@ export const WorshipProvider: React.FC<{ children: React.ReactNode }> = ({ child
         client.removeChannel(channel);
       }
     };
-  }, []);
+  }, [isOnline]);
 
   const playVideo = (title: string, url: string) => {
     setActiveVideo({ title, url });
@@ -887,6 +901,7 @@ export const WorshipProvider: React.FC<{ children: React.ReactNode }> = ({ child
         currentUser,
         setCurrentUser: handleSetCurrentUser,
         isAuthenticated,
+        isOnline,
         isAuthModalOpen,
         setIsAuthModalOpen,
         isUserModalOpen: isAuthModalOpen,
