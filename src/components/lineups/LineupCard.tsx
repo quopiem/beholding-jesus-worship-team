@@ -135,7 +135,10 @@ export function LineupCard({
       className={'set-card' + (featured ? ' is-featured' : '')}>
       <header>
         <div>
-          <span className={'set-state ' + status}>{next ? 'Next up' : status}</span>
+          <div className="set-eyebrow">
+            <span className={'set-state ' + status}>{next ? 'Next up' : status}</span>
+            <span>{total} {total === 1 ? 'song' : 'songs'}</span>
+          </div>
           <h2>{lineup.title}</h2>
         </div>
         {onPrint ? (
@@ -237,10 +240,6 @@ export function LineupCard({
         </button>
       )}
       <footer>
-        <span>
-          <Music2 />
-          {total} {total === 1 ? 'song' : 'songs'}
-        </span>
         {playable && (
           <button
             title={'Practice ' + playable.title}
@@ -255,6 +254,7 @@ export function LineupCard({
         )}
         {total > 0 && (status === 'ongoing' || status === 'upcoming') && (
           <button
+            className="set-live"
             onClick={() => {
               setActiveLineupId(lineup.id);
               setActiveModule('live');
