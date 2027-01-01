@@ -180,11 +180,6 @@ export const DashboardView: React.FC = () => {
       )}
       <section className="team-welcome" aria-label="Team welcome">
         <div className="team-panorama">
-          <svg className="welcome-waves" viewBox="0 0 700 200" preserveAspectRatio="none" aria-hidden="true">
-            {Array.from({ length: 6 }, (_, i) => (
-              <path key={i} d={`M0 ${183+i*7} C330 ${250-i*15} 320 ${-20+i*19} 700 56`} />
-            ))}
-          </svg>
           <div className="welcome-copy">
             <p><GreetingIcon size={15} aria-hidden="true" />{greetingLabel},</p>
             <h1 title={rawName}>{displayName}</h1>
@@ -210,8 +205,19 @@ export const DashboardView: React.FC = () => {
             onClick={() => photoDialog.current?.showModal()}
           >
             <img className="welcome-photo" src="/images/team_welcome_hero.jpg" alt="Beholding Jesus worship team" />
-            <span><Maximize2 size={16} /></span>
+            <span aria-hidden="true"><Maximize2 size={13} /></span>
           </button>
+          <div className="welcome-verse">
+            <button type="button" aria-expanded={verseOpen} onClick={() => setVerseOpen(!verseOpen)}>
+              <BookOpen size={16} aria-hidden="true" />
+              <span aria-live="polite">{currentVerse.text}</span>
+              <strong>{currentVerse.ref}</strong>
+              <ChevronDown size={14} aria-hidden="true" />
+            </button>
+            <button type="button" aria-label="Show another verse" onClick={handleCycleVerse}>
+              <RefreshCw size={14} />
+            </button>
+          </div>
         </div>
         <dialog
           className="welcome-lightbox"
@@ -224,17 +230,6 @@ export const DashboardView: React.FC = () => {
             <X size={20} />
           </button>
         </dialog>
-        <div className="welcome-verse">
-          <button type="button" aria-expanded={verseOpen} onClick={() => setVerseOpen(!verseOpen)}>
-            <BookOpen size={16} aria-hidden="true" />
-            <span>{currentVerse.text}</span>
-            <strong>{currentVerse.ref}</strong>
-            <ChevronDown size={14} aria-hidden="true" />
-          </button>
-          <button type="button" aria-label="Show another verse" onClick={handleCycleVerse}>
-            <RefreshCw size={14} />
-          </button>
-        </div>
       </section>
 
       <div className="home-layout">

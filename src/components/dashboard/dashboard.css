@@ -164,110 +164,6 @@ button.home-panel:hover {
   }
 }
 
-.team-welcome {
-  container-type: inline-size;
-  background: #211b15;
-  border: 1px solid #51402c;
-  border-radius: 20px;
-  overflow: hidden;
-}
-.team-welcome button { cursor: pointer; }
-.team-welcome button:focus-visible { outline: 2px solid #ffd580; outline-offset: -2px; }
-.team-panorama {
-  --height: clamp(145px, 40cqw, 165px);
-  --picture: min(61%, calc(var(--height) * 1.93));
-  position: relative;
-  isolation: isolate;
-  display: flex;
-  align-items: center;
-  min-height: var(--height);
-  background: radial-gradient(ellipse at 28% 8%, #53371d, transparent 75%), #1a120e;
-  overflow: hidden;
-}
-.team-panorama::before {
-  content: '';
-  position: absolute;
-  inset: -30px -20px -30px 20%;
-  background: url('/images/team_welcome_hero.jpg') center 35% / cover;
-  filter: blur(26px);
-  opacity: .52;
-  mask-image: linear-gradient(90deg, transparent, black 80%);
-  z-index: -2;
-}
-.welcome-waves {
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: calc(100% - var(--picture) + 16%);
-  height: 100%;
-  fill: none;
-  stroke: #ffcf762b;
-  stroke-width: .9;
-  mask-image: linear-gradient(90deg, transparent, black 62%, transparent);
-  z-index: -1;
-}
-.welcome-expand {
-  position: absolute;
-  inset: 0 0 0 auto;
-  width: var(--picture);
-  height: 100%;
-}
-.welcome-photo {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 50% 23%;
-  mask-image: linear-gradient(90deg, transparent, #000d 10%, black 18%);
-}
-.welcome-copy {
-  padding: 12px 0 12px clamp(13px, 4cqw, 46px);
-  width: calc(100% - var(--picture));
-  color: #fff5e6;
-}
-.welcome-copy p {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  color: #f8cd85;
-  font-weight: 600;
-  font-size: clamp(11px, 3.2cqw, 15px);
-}
-.welcome-copy h1 {
-  font: 600 clamp(19px, 6.15cqw, 44px)/1.14 Georgia, serif;
-  letter-spacing: -.04em;
-  margin: 4px 0 14px;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.welcome-status {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  border-width: 1px;
-  border-radius: 18px;
-  padding: 5px 10px;
-  min-height: 34px;
-  max-width: 100%;
-  font-size: clamp(11px, 2cqw, 13px);
-  font-weight: 650;
-  line-height: 1.2;
-}
-.welcome-status span { width: 7px; height: 7px; border-radius: 50%; }
-.welcome-status :is(span,svg) { flex-shrink: 0; }
-.welcome-expand span, .welcome-lightbox button {
-  display: grid;
-  place-items: center;
-  background: #160f09ad;
-  backdrop-filter: blur(8px);
-  color: #fff7ec;
-  border: 1px solid #fff4;
-  border-radius: 50%;
-  width: 36px;
-  height: 36px;
-}
-.welcome-expand span { position: absolute; bottom: 14px; right: 14px; }
-.welcome-expand:hover span, .welcome-lightbox button:hover { background: #241a10; color: #ffcf76; }
 body:has(.welcome-lightbox[open]) { overflow: hidden; }
 .welcome-lightbox {
   position: fixed;
@@ -282,66 +178,189 @@ body:has(.welcome-lightbox[open]) { overflow: hidden; }
 .welcome-lightbox::backdrop { background: #090705ed; }
 .welcome-lightbox img { width: min(96vw, 128dvh); max-height: 96dvh; object-fit: contain; border-radius: 16px; }
 .welcome-lightbox button { position: fixed; top: max(12px, env(safe-area-inset-top)); right: 12px; width: 44px; height: 44px; }
-.welcome-verse {
+
+.team-welcome {
+  container-type: inline-size;
+  border-radius: 20px;
+  border: 1px solid #58432c;
+  color: #fff6e7;
+  background: #211914;
+  overflow: hidden;
+}
+.team-welcome button { cursor: pointer; }
+.team-welcome button:focus-visible { outline: 2px solid #ffd580; outline-offset: -2px; }
+.team-panorama {
+  --pad: clamp(12px, 3.6cqw, 16px);
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) min(43cqw, 148px);
+  grid-template-areas: 'copy photo' 'verse verse';
+  padding: var(--pad) var(--pad) 0;
+  gap: 10px;
+  background:
+    radial-gradient(ellipse at 90% 0%, #94602b66, transparent 58%),
+    linear-gradient(115deg, #312219, #211914 60%);
+}
+.welcome-copy { grid-area: copy; min-width: 0; }
+.welcome-copy p {
   display: flex;
   align-items: center;
-  color: #e1d6c6;
-  border-top: 1px solid #ebc6892b;
+  gap: 6px;
+  color: #f4c77c;
+  font-size: clamp(11px, 3.1cqw, 14px);
+  font-weight: 600;
 }
-.welcome-verse button {
-  display: flex;
+.welcome-copy h1 {
+  font: 600 clamp(21px, 6.6cqw, 36px)/1.13 Georgia, serif;
+  margin: 4px 0 11px;
+  letter-spacing: -.04em;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.welcome-status {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 40px;
-  gap: 9px;
-  color: #eac27a;
+  gap: 6px;
+  padding: 5px 9px;
+  min-height: 32px;
+  max-width: 100%;
+  border-radius: 999px;
+  border-width: 1px;
+  font-size: clamp(11px, 2.9cqw, 12px);
+  font-weight: 650;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
 }
-.welcome-verse button:first-child { padding: 8px 10px 8px clamp(13px, 4cqw, 46px); min-width: 0; flex: 1; }
-.welcome-verse button:last-child { width: 42px; border-left: 1px solid #ffffff14; flex-shrink: 0; }
-.welcome-verse button:hover { background: #ffcf760b; }
-.welcome-verse svg { flex-shrink: 0; }
-.welcome-verse span { font: italic 15px/1.45 Georgia, serif; color: #efe1ce; text-align: left; flex: 1; min-width: 0; }
-.welcome-verse strong { font-size: 11px; font-weight: 650; }
-.welcome-verse [aria-expanded=false] span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.welcome-status span { width: 6px; height: 6px; border-radius: 50%; }
+.welcome-status :is(span,svg) { flex-shrink: 0; }
+
+/* The photo keeps its native aspect ratio. The second frame sits behind it. */
+.welcome-expand {
+  grid-area: photo;
+  position: relative;
+  width: 100%;
+  isolation: isolate;
+  padding: 3px;
+  border-radius: 13px;
+  background: #f6e0b6;
+  box-shadow: 0 5px 15px #10090066;
+}
+.welcome-expand::before, .welcome-expand::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  z-index: -1;
+  background: #f6e0b6;
+}
+.welcome-expand::before {
+  transform: rotate(4deg);
+  background: #a6753a;
+  border: 1px solid #ffda8e88;
+}
+.welcome-photo {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: contain;
+  border-radius: 10px;
+}
+.welcome-expand span, .welcome-lightbox button {
+  display: grid;
+  place-items: center;
+  background: #241a10;
+  color: #ffe4ae;
+  border: 1px solid #dbb577;
+  border-radius: 50%;
+}
+.welcome-expand span {
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  bottom: -4px;
+  right: -4px;
+}
+.welcome-expand:hover span, .welcome-lightbox button:hover { background: #ffcf76; color: #241a10; }
+
+.welcome-verse {
+  grid-area: verse;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 4px 0 var(--pad);
+  margin-inline: calc(-1 * var(--pad));
+  border-top: 1px solid #f9c77c24;
+  background: #150f0b66;
+  color: #edc481;
+}
+.welcome-verse button:first-child {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: 'icon text arrow' 'icon ref arrow';
+  gap: 2px 9px;
+  align-items: center;
+  min-width: 0;
+  flex: 1;
+  text-align: left;
+  padding-block: 8px;
+}
+.welcome-verse button:first-child svg:first-child { grid-area: icon; }
+.welcome-verse button:first-child svg:last-child { grid-area: arrow; }
+.welcome-verse span {
+  grid-area: text;
+  font: italic 14px/1.3 Georgia, serif;
+  color: #fff0da;
+  min-width: 0;
+}
+.welcome-verse strong { grid-area: ref; font-size: 10.5px; font-weight: 650; }
+.welcome-verse [aria-expanded=false] span { overflow-wrap: anywhere; }
+.welcome-verse [aria-expanded=true] span { font-size: 17px; line-height: 1.45; }
 .welcome-verse [aria-expanded=true] svg:last-child { transform: rotate(180deg); }
-@container (min-width: 500px) {
-  .team-panorama { --height: clamp(180px, 22cqw, 200px); --picture: min(58%, calc(var(--height) * 1.93)); }
+.welcome-verse button:last-child { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; }
+.welcome-verse button:hover { color: #ffdf9d; }
+.welcome-verse button:last-child:hover { background: #ffffff0d; }
+
+@container (width < 660px) {
+  .welcome-verse button:first-child {
+    display: block;
+    position: relative;
+    padding: 6px 19px 6px 0;
+    line-height: 17px;
+  }
+  .welcome-verse button:first-child svg:first-child { display: none; }
+  .welcome-verse button:first-child svg:last-child { position: absolute; right: 0; top: calc(50% - 7px); }
+  .welcome-verse strong { margin-left: 6px; white-space: nowrap; }
 }
-@container (width < 500px) {
-  .team-panorama {
-    --picture: min(54%, 168px);
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) var(--picture);
-    gap: 10px;
-    padding: 11px;
-    min-height: 0;
-  }
-  .team-panorama::before { display: none; }
-  .welcome-copy { width: auto; min-width: 0; padding: 0; }
-  .welcome-copy h1 {
-    white-space: normal;
-    overflow-wrap: anywhere;
-    margin: 4px 0 10px;
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-  }
-  .welcome-expand {
-    position: static;
-    width: 100%;
-    height: auto;
-    aspect-ratio: 4 / 3;
-    border-radius: 10px;
-    box-shadow: 0 0 0 1px #ffdf9d55, 0 3px 12px #0003;
-  }
-  .welcome-photo { object-fit: contain; mask-image: none; border-radius: inherit; }
-  .welcome-expand span { display: none; }
-  .welcome-status { overflow-wrap: anywhere; }
-  .welcome-verse strong { white-space: nowrap; }
-}
-@container (max-width: 370px) {
+@container (max-width: 330px) {
   .welcome-copy p svg { display: none; }
+  .welcome-copy h1 { font-size: 19px; }
   .welcome-status { padding-inline: 6px; gap: 4px; }
-  .welcome-verse button { gap: 6px; }
-  .welcome-verse span { font-size: 14px; }
+}
+@container (min-width: 660px) {
+  .team-panorama {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) 190px;
+    grid-template-areas: 'copy verse photo';
+    padding: 16px 22px 16px clamp(22px, 3cqw, 40px);
+    gap: clamp(16px, 3cqw, 44px);
+  }
+  .welcome-verse {
+    margin: 0;
+    padding: 0 0 0 2.6cqw;
+    border-top: none;
+    border-left: 1px solid #ffd58838;
+    background: none;
+    position: relative;
+  }
+  .welcome-verse button:first-child {
+    grid-template-areas: 'icon ref arrow' 'text text text';
+    gap: 8px;
+  }
+  .welcome-verse span { font-size: 18px; line-height: 1.4; }
+  .welcome-verse strong { font-size: 12px; }
+  .welcome-verse [aria-expanded=true] span { font-size: 21px; }
+  .welcome-verse button:last-child { align-self: start; margin-top: -2px; }
 }
