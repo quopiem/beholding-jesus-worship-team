@@ -185,7 +185,6 @@ export const DashboardView: React.FC = () => {
               <path key={i} d={`M0 ${183+i*7} C330 ${250-i*15} 320 ${-20+i*19} 700 56`} />
             ))}
           </svg>
-          <img className="welcome-photo" src="/images/team_welcome_hero.jpg" alt="Beholding Jesus worship team" />
           <div className="welcome-copy">
             <p><GreetingIcon size={15} aria-hidden="true" />{greetingLabel},</p>
             <h1 title={rawName}>{displayName}</h1>
@@ -205,11 +204,13 @@ export const DashboardView: React.FC = () => {
           <button
             type="button"
             className="welcome-expand"
+            title="View full team photo"
             aria-label="View full team photo"
             aria-haspopup="dialog"
             onClick={() => photoDialog.current?.showModal()}
           >
-            <Maximize2 size={16} />
+            <img className="welcome-photo" src="/images/team_welcome_hero.jpg" alt="Beholding Jesus worship team" />
+            <span><Maximize2 size={16} /></span>
           </button>
         </div>
         <dialog

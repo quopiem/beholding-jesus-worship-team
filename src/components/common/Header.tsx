@@ -23,6 +23,21 @@ export const Header: React.FC = () => {
   const [showSearchResults, setShowSearchResults] = useState(false);
 
   const searchInput=React.useRef<HTMLInputElement>(null);
+  const header = React.useRef<HTMLElement>(null);
+  React.useLayoutEffect(() => {
+    const element = header.current!;
+    const container = element.parentElement!;
+    const measure = () => container.style.setProperty('--home-header-height', element.offsetHeight + 'px');
+    measure();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    observer?.observe(element, { box: 'border-box' });
+    window.addEventListener('resize', measure);
+    return () => {
+      window.removeEventListener('resize', measure);
+      observer?.disconnect();
+      container.style.removeProperty('--home-header-height');
+    };
+  }, []);
   const shortcut=/Mac|iPhone|iPad/.test(navigator.platform)?'⌘ K':'Ctrl K';
   React.useEffect(()=>{
     const focusSearch=(event:KeyboardEvent)=>{
@@ -52,7 +67,7 @@ export const Header: React.FC = () => {
     .toUpperCase();
 
   return (
-    <header className="fixed top-0 left-0 right-0 md:left-64 z-30 bg-theme-bg/95 backdrop-blur-xl px-4 md:px-8 py-3 border-b border-theme-border shadow-[0_4px_20px_rgba(0,0,0,0.5)] no-print transition-all">
+    <header ref={header} className="fixed top-0 left-0 right-0 md:left-64 z-30 bg-theme-bg/95 backdrop-blur-xl px-4 md:px-8 py-3 border-b border-theme-border shadow-[0_4px_20px_rgba(0,0,0,0.5)] no-print transition-all">
       <div className="flex items-center justify-between gap-4 max-w-7xl mx-auto">
         {/* Mobile Logo Brand */}
         <div className="flex md:hidden items-center">

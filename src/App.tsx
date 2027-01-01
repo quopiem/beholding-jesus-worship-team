@@ -61,7 +61,7 @@ const MainLayout: React.FC = () => {
         {isHome && <Header />}
 
         <main className={`flex-1 px-3 sm:px-6 md:px-8 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-6 overflow-x-hidden ${
-          isHome ? 'pt-[68px] sm:pt-[74px] md:pt-[78px] py-4' : 'pt-3 sm:pt-4 md:pt-5'
+          isHome ? 'pt-[calc(var(--home-header-height,72px)+10px)]' : 'pt-3 sm:pt-4 md:pt-5'
         }`}>
           {!isOnline && (
             <div role="status" className="mb-3 rounded-lg bg-[#342913] px-3 py-2 text-center text-sm text-[#FFDC92]">
