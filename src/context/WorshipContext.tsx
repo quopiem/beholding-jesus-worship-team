@@ -18,6 +18,7 @@ import { isAdminUser, isSuperAdminUser } from '../utils/teamRoles';
 import { cleanLineupNotes, publicationNotice } from '../utils/lineupPublishing';
 import { parseServiceDateTime } from '../utils/serviceSchedule';
 import { dispatchPushBroadcast } from '../services/pushNotifications';
+import { memberNotices } from '../utils/notifications';
 
 export type AppModule = 
   | 'dashboard'
@@ -140,6 +141,8 @@ interface WorshipContextType {
 
   // Notifications & Activity
   notifications: NotificationItem[];
+  notificationTarget?: string;
+  setNotificationTarget: (id?: string) => void;
   unreadNotifCount: number;
   markNotifRead: (id: string) => void;
   markAllNotifsRead: () => void;
@@ -194,7 +197,13 @@ export const WorshipProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setShouldOpenLineupBuilder(false);
   };
   const [rehearsals, setRehearsals] = useState<Rehearsal[]>(StorageService.getRehearsals());
-  const [notifications, setNotifications] = useState<NotificationItem[]>(StorageService.getNotifications());
+  const [notices, setNotifications] = useState<NotificationItem[]>(() => StorageService.getNotifications());
+  const notifications = React.useMemo(() => memberNotices(notices, currentUser.id), [notices, currentUser.id]);
+  const [notificationTarget, setNotificationTarget] = useState<string>();
+  useEffect(() => {
+    if (notificationTarget) setNotificationTarget(undefined);
+  }, [notificationTarget]);
+  useEffect(() => StorageService.watchNotifications(() => setNotifications(StorageService.getNotifications())), []);
   const [activities, setActivities] = useState<TeamActivity[]>(StorageService.getActivities());
 
   const unreadNotifCount = notifications.filter(n => !n.is_read).length;
@@ -594,9 +603,10 @@ export const WorshipProvider: React.FC<{ children: React.ReactNode }> = ({ child
         title: 'New Song Added',
         message: `${currentUser.name} added "${updatedSong.title}" by ${updatedSong.artist} (${updatedSong.category}).`,
         type: 'song',
+        target_id: updatedSong.id,
         link_module: 'songs',
         is_read: false,
-        created_at: 'Just now'
+        created_at: new Date().toISOString()
       };
       setNotifications(StorageService.addNotification(notif));
     }
@@ -856,9 +866,10 @@ export const WorshipProvider: React.FC<{ children: React.ReactNode }> = ({ child
         title: 'Rehearsal Scheduled',
         message: `${rehearsal.title} on ${rehearsal.date} at ${rehearsal.start_time} (${rehearsal.venue}) by ${currentUser.name}.`,
         type: 'rehearsal',
+        target_id: rehearsal.id,
         link_module: 'rehearsals',
         is_read: false,
-        created_at: 'Just now'
+        created_at: new Date().toISOString()
       };
       setNotifications(StorageService.addNotification(notif));
 
@@ -906,12 +917,12 @@ export const WorshipProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   // Notifications
   const markNotifRead = (id: string) => {
-    const updated = StorageService.markNotificationRead(id);
+    const updated = StorageService.markNotificationsRead(currentUser.id, new Set([id]));
     setNotifications(updated);
   };
 
   const markAllNotifsRead = () => {
-    const updated = StorageService.markAllNotificationsRead();
+    const updated = StorageService.markNotificationsRead(currentUser.id, new Set(notifications.map(n => n.id)));
     setNotifications(updated);
   };
 
@@ -995,6 +1006,8 @@ export const WorshipProvider: React.FC<{ children: React.ReactNode }> = ({ child
         deleteRehearsal,
         updateRsvp,
         notifications,
+        notificationTarget,
+        setNotificationTarget,
         unreadNotifCount,
         markNotifRead,
         markAllNotifsRead,

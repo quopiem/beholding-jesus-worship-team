@@ -288,16 +288,20 @@ export const StorageService = {
     return notifs;
   },
 
-  markNotificationRead(id: string): NotificationItem[] {
-    const notifs = this.getNotifications().map(n => n.id === id ? { ...n, is_read: true } : n);
+  markNotificationsRead(memberId: string, ids: Set<string>): NotificationItem[] {
+    const notifs = this.getNotifications().map(n =>
+      !ids.has(n.id) || n.is_read || n.read_by?.includes(memberId)
+        ? n : { ...n, read_by: [...(n.read_by || []), memberId] });
     setItem(STORAGE_KEYS.NOTIFICATIONS, notifs);
     return notifs;
   },
 
-  markAllNotificationsRead(): NotificationItem[] {
-    const notifs = this.getNotifications().map(n => ({ ...n, is_read: true }));
-    setItem(STORAGE_KEYS.NOTIFICATIONS, notifs);
-    return notifs;
+  watchNotifications(refresh: () => void) {
+    const listener = (event: StorageEvent) => {
+      if (event.key === STORAGE_KEYS.NOTIFICATIONS || event.key === null) refresh();
+    };
+    window.addEventListener('storage', listener);
+    return () => window.removeEventListener('storage', listener);
   },
 
   // Activities

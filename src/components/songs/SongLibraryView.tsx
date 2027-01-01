@@ -29,6 +29,7 @@ const KEYS = ['ALL', 'C', 'C#', 'Db', 'D', 'D#', 'Eb', 'E', 'F', 'F#', 'Gb', 'G'
 export const SongLibraryView: React.FC = () => {
   const {
     songs,
+    notificationTarget,
     categories,
     saveSong,
     deleteSong,
@@ -44,7 +45,7 @@ export const SongLibraryView: React.FC = () => {
   const [openMenuSongId, setOpenMenuSongId] = useState<string | null>(null);
 
   // Modals state
-  const [viewingSong, setViewingSong] = useState<Song | null>(null);
+  const [viewingSong, setViewingSong] = useState<Song | null>(() => songs.find(s => s.id === notificationTarget) ?? null);
   const [editingSong, setEditingSong] = useState<Song | null>(null);
   const [isAddingSong, setIsAddingSong] = useState(false);
   const [isManagingCats, setIsManagingCats] = useState(false);

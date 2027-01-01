@@ -35,6 +35,7 @@ export function publicationNotice(lineup: ServiceLineup): NotificationItem | und
   if (!event) return;
   return {
     id: 'lineup-' + lineup.id + '-' + event.id,
+    target_id: lineup.id,
     title: 'Service lineup published',
     message:
       lineup.title + ' · ' + lineup.service_date + ' · ' + lineup.service_time + ' · ' + event.user_name,

@@ -13,14 +13,14 @@ type Filter = (typeof filters)[number];
 type Entry = ReturnType<typeof getLineupSchedule>[number];
 
 export const LineupsListView: React.FC = () => {
-  const { lineups, activeLineupId, setActiveLineupId, shouldOpenLineupBuilder, clearOpenLineupBuilder } =
+  const { lineups, activeLineupId, setActiveLineupId, shouldOpenLineupBuilder, clearOpenLineupBuilder, notificationTarget } =
     useWorship();
   const [isBuilding, setIsBuilding] = useState(false);
   const [filter, setFilter] = useState<Filter>('All');
   const [printing, setPrinting] = useState<ServiceLineup | null>(null);
   const [sharing, setSharing] = useState<ServiceLineup | null>(null);
   const [now, setNow] = useState(() => new Date());
-  const [shared, setShared] = useState(() => new URLSearchParams(location.search).get('lineup'));
+  const [shared, setShared] = useState(() => notificationTarget ?? new URLSearchParams(location.search).get('lineup'));
   useEffect(() => {
     if (shouldOpenLineupBuilder) {
       setIsBuilding(true);

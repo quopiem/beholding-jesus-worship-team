@@ -163,14 +163,17 @@ export const Header: React.FC = () => {
           {/* Notification Button */}
           <div className="relative">
             <button
-              onClick={() => setIsNotifOpen(!isNotifOpen)}
+              onClick={() => { setShowSearchResults(false); setIsNotifOpen(true); }}
+              aria-haspopup="dialog"
+              aria-expanded={isNotifOpen}
+              aria-label={`Notifications, ${unreadNotifCount} unread`}
               className="w-10 h-10 rounded-2xl bg-theme-card hover:bg-theme-surface text-theme-ivory border border-theme-border hover:border-theme-gold/50 shadow-2xs transition-all duration-200 hover:scale-105 active:scale-95 flex items-center justify-center relative group cursor-pointer"
               title="Notifications"
             >
               <Bell className="w-[18px] h-[18px] text-theme-ivory group-hover:text-theme-gold-light transition-colors" />
               {unreadNotifCount > 0 && (
-                <span className="absolute -top-1 -right-1 bg-[#E57373] text-theme-bg text-[10px] font-black w-4.5 h-4.5 rounded-full flex items-center justify-center shadow-xs ring-2 ring-theme-bg">
-                  {unreadNotifCount}
+                <span className="absolute -top-1 -right-1 bg-theme-gold text-theme-bg text-[10px] font-black min-w-[18px] px-1 h-[18px] rounded-full flex items-center justify-center shadow-xs ring-2 ring-theme-bg">
+                  {unreadNotifCount > 99 ? '99+' : unreadNotifCount}
                 </span>
               )}
             </button>

@@ -164,6 +164,8 @@ export interface Conversation {
 }
 
 export interface NotificationItem {
+  target_id?: string;
+  read_by?: string[];
   actor_id?: string;
   id: string;
   title: string;

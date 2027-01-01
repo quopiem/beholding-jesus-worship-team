@@ -1,0 +1,235 @@
+body:has(.bell-panel[open]) {
+  overflow: hidden;
+}
+.bell-panel {
+  position: fixed;
+  inset: var(--bell-top, 66px) var(--bell-right, 16px) auto auto;
+  margin: 0;
+  width: min(414px, calc(100vw - 24px));
+  max-width: none;
+  max-height: none;
+  background: #1c1814;
+  color: #fff6e9;
+  border-radius: 22px;
+  border: 1px solid #51402c;
+  box-shadow: 0 24px 72px #0009;
+  --line: #ffffff14;
+  --gold: #f5c875;
+  --soft: #c6bbae;
+}
+.bell-panel::backdrop {
+  background: #0a080644;
+}
+.bell-content {
+  display: flex;
+  flex-direction: column;
+  max-height: min(660px, calc(100dvh - var(--bell-top, 66px) - 20px));
+  overflow: auto;
+}
+.bell-panel button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--soft);
+}
+.bell-panel button:hover {
+  background: #ffffff09;
+  color: #fff;
+}
+.bell-panel button:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: -2px;
+}
+.bell-head,
+.bell-tools,
+.bell-tools > div,
+.bell-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.bell-head {
+  padding: 14px 14px 4px 20px;
+}
+.bell-head h2 {
+  font-size: 21px;
+  font-weight: 750;
+  letter-spacing: -0.035em;
+}
+.bell-head button {
+  width: 38px;
+  height: 38px;
+  justify-content: center;
+  border-radius: 50%;
+}
+.bell-tools {
+  padding: 4px 16px 14px;
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.bell-tools > div {
+  background: #100e0c;
+  padding: 3px;
+  border-radius: 13px;
+}
+.bell-tools button {
+  padding: 0 12px;
+  min-height: 34px;
+  border-radius: 10px;
+}
+.bell-tools button[aria-pressed='true'] {
+  background: #3c3020;
+  color: var(--gold);
+}
+.bell-tools span {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--gold);
+}
+.bell-tools .bell-read {
+  padding: 0 4px;
+  font-size: 12px;
+  color: var(--gold);
+}
+.bell-list {
+  min-height: 110px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0 10px 10px;
+  scrollbar-width: thin;
+  scrollbar-color: #574936 transparent;
+}
+.bell-list h3 {
+  padding: 16px 10px 8px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.11em;
+  font-weight: 750;
+  color: var(--soft);
+}
+.bell-panel .bell-row {
+  width: 100%;
+  padding: 13px 10px;
+  gap: 11px;
+  text-align: left;
+  border-radius: 15px;
+  margin-bottom: 3px;
+  font-weight: 450;
+  line-height: 1.5;
+}
+.bell-row[data-unread='true'] {
+  background: #edb3490e;
+}
+.bell-row[data-unread='true']:hover {
+  background: #edb3491c;
+}
+.bell-row > svg {
+  flex-shrink: 0;
+  color: #ac9a84;
+}
+.bell-icon {
+  flex: 0 0 36px;
+  height: 36px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  align-self: flex-start;
+}
+.bell-lineup {
+  background: #42331e;
+  color: var(--gold);
+}
+.bell-song {
+  background: #20392f;
+  color: #98dfbc;
+}
+.bell-rehearsal {
+  background: #243146;
+  color: #a4c9ff;
+}
+.bell-copy {
+  display: grid;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.bell-title {
+  gap: 7px;
+  color: #fff4e3;
+  font-size: 14px;
+  line-height: 1.35;
+}
+.bell-dot {
+  flex: 0 0 7px;
+  height: 7px;
+  background: var(--gold);
+  border-radius: 50%;
+}
+.bell-copy time {
+  font-size: 11px;
+  color: #b4a795;
+}
+.bell-empty {
+  padding: 36px 20px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--soft);
+}
+.bell-empty svg {
+  margin: 0 auto 12px;
+  color: var(--gold);
+}
+.bell-empty strong {
+  display: block;
+  font-size: 16px;
+  color: #fff4e3;
+  margin-bottom: 5px;
+}
+.bell-panel .bell-settings {
+  border-top: 1px solid var(--line);
+  padding: 16px 20px;
+  color: var(--gold);
+}
+.bell-settings svg:last-child {
+  margin-left: auto;
+}
+@media (max-width: 767px) {
+  .bell-panel {
+    inset: auto 0 0;
+    width: 100%;
+    border-radius: 24px 24px 0 0;
+  }
+  .bell-panel::backdrop {
+    background: #090705a8;
+  }
+  .bell-content {
+    max-height: 85dvh;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .bell-tools {
+    padding-inline: 12px;
+  }
+  .bell-tools button {
+    padding-inline: 9px;
+    min-height: 38px;
+  }
+}
+@media (max-height: 420px) {
+  .bell-panel {
+    inset: 6px 0 auto;
+    margin-inline: auto;
+    width: min(98vw, 480px);
+    border-radius: 16px;
+  }
+  .bell-content {
+    max-height: calc(100dvh - 14px);
+  }
+  .bell-list {
+    min-height: 80px;
+  }
+}

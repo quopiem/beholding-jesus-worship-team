@@ -1,168 +1,180 @@
-import { Verified } from '../common/RoleIdentity';
-import React, { useState, useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Bell,
+  CalendarDays,
   CheckCheck,
-  X,
+  ChevronRight,
   ListMusic,
   Music2,
-  Calendar,
-  MessageCircle,
   Settings,
-  Zap
+  Smartphone,
+  X,
 } from 'lucide-react';
-import { useWorship, AppModule } from '../../context/WorshipContext';
-import { getExistingSubscription } from '../../services/pushNotifications';
+import { useWorship } from '../../context/WorshipContext';
+import type { NotificationItem } from '../../types';
+import { noticeDate, noticeTime, noticeMessage } from '../../utils/notifications';
+import { Verified } from './RoleIdentity';
+import './notifications.css';
 
-export const NotificationCenter: React.FC<{
-  onClose: () => void;
-  onOpenSettings?: () => void;
-}> = ({ onClose, onOpenSettings }) => {
-  const [isPushSubscribed, setIsPushSubscribed] = useState(true);
+const categories = {
+  lineup: { icon: ListMusic, module: 'lineups' },
+  song: { icon: Music2, module: 'songs' },
+  rehearsal: { icon: CalendarDays, module: 'rehearsals' },
+} as const;
+
+type Props = { onClose: () => void; onOpenSettings: () => void };
+
+export function NotificationCenter({ onClose, onOpenSettings }: Props) {
+  const panel = useRef<HTMLDialogElement>(null);
+  const [unread, setUnread] = useState(false);
+  const [now, setNow] = useState(() => new Date());
   const {
     notifications,
+    unreadNotifCount,
     markNotifRead,
     markAllNotifsRead,
-    setActiveModule
+    setActiveModule,
+    setNotificationTarget,
+    songs,
+    lineups,
+    rehearsals,
   } = useWorship();
 
-  const handleOpenSettings = () => {
-    if (onOpenSettings) {
-      onOpenSettings();
-    }
-  };
-
   useEffect(() => {
-    getExistingSubscription().then((sub) => {
-      setIsPushSubscribed(!!sub);
-    });
+    const dialog = panel.current!;
+    const place = () => {
+      const anchor = dialog.previousElementSibling?.getBoundingClientRect();
+      if (anchor) {
+        dialog.style.setProperty('--bell-right', Math.max(14, window.innerWidth - anchor.right) + 'px');
+        dialog.style.setProperty('--bell-top', anchor.bottom + 12 + 'px');
+      }
+    };
+    place();
+    dialog.showModal();
+    dialog.querySelector('h2')?.focus({ preventScroll: true });
+    const refresh = () => setNow(new Date());
+    const timer = window.setInterval(refresh, 15000);
+    window.addEventListener('focus', refresh);
+    window.addEventListener('resize', place);
+    return () => {
+      dialog.close();
+      window.clearInterval(timer);
+      window.removeEventListener('focus', refresh);
+      window.removeEventListener('resize', place);
+    };
   }, []);
 
-  const getIcon = (type: string) => {
-    switch (type) {
-      case 'lineup':
-        return <ListMusic className="w-4 h-4 text-emerald-600" />;
-      case 'song':
-        return <Music2 className="w-4 h-4 text-amber-600" />;
-      case 'rehearsal':
-        return <Calendar className="w-4 h-4 text-blue-600" />;
-      default:
-        return <MessageCircle className="w-4 h-4 text-stone-600" />;
-    }
-  };
-
-  const handleClick = (notifId: string, module?: string) => {
-    markNotifRead(notifId);
-    if (module) {
-      setActiveModule(module as AppModule);
-    }
+  function open(item: NotificationItem) {
+    const records = { song: songs, lineup: lineups, rehearsal: rehearsals }[item.type];
+    const target = records.find((record) =>
+      item.target_id
+        ? record.id === item.target_id
+        : item.type === 'lineup' && item.id.startsWith('lineup-' + record.id + '-pub-'),
+    );
+    if (!item.is_read) markNotifRead(item.id);
+    setNotificationTarget(target?.id);
+    setActiveModule(categories[item.type].module);
     onClose();
-  };
+  }
+
+  const groups = new Map<string, { item: NotificationItem; label: string; full: string }[]>();
+  for (const item of notifications) {
+    if (unread && item.is_read) continue;
+    const { group, label, full } = noticeDate(noticeTime(item), now);
+    if (!groups.has(group)) groups.set(group, []);
+    groups.get(group)!.push({ item, label, full });
+  }
 
   return (
-    <>
-      {/* Click-outside backdrop */}
-      <div
-        className="fixed inset-0 z-40 bg-black/60 backdrop-blur-xs sm:bg-transparent sm:backdrop-blur-none"
-        onClick={onClose}
-      />
-
-      <div
-        className="fixed left-3 right-3 sm:left-auto sm:right-0 top-16 sm:top-12 sm:w-96 bg-[#211C17] rounded-3xl shadow-modal border border-[#393027] p-4 sm:p-5 z-50 animate-slide-up text-[#FFF5E6]"
-        onClick={(e) => e.stopPropagation()}
-      >
-      <div className="flex items-center justify-between pb-3 border-b border-[#393027]">
-        <div className="flex items-center gap-2">
-          <Bell className="w-4 h-4 text-[#E5AF45]" />
-          <h3 className="text-sm font-bold text-[#FFF5E6] tracking-wide">Notifications</h3>
+    <dialog
+      className="bell-panel"
+      ref={panel}
+      aria-labelledby="bell-title"
+      onCancel={onClose}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="bell-content">
+        <div className="bell-head">
+          <h2 id="bell-title" tabIndex={-1} style={{ outline: 'none' }}>
+            Notifications
+          </h2>
+          <button aria-label="Close notifications" onClick={onClose}>
+            <X size={19} />
+          </button>
         </div>
-        <div className="flex items-center gap-2">
-          {notifications.some(n => !n.is_read) && (
-            <button
-              onClick={() => markAllAll()}
-              className="text-[11px] font-medium text-[#E5AF45] hover:text-[#FFC85C] flex items-center gap-1 cursor-pointer"
-              title="Mark all as read"
-            >
-              <CheckCheck className="w-3.5 h-3.5" />
-              <span>Mark all read</span>
+        <div className="bell-tools">
+          <div role="group" aria-label="Filter notifications">
+            <button aria-pressed={!unread} onClick={() => setUnread(false)}>
+              All
+            </button>
+            <button aria-pressed={unread} onClick={() => setUnread(true)}>
+              Unread <span>{unreadNotifCount}</span>
+            </button>
+          </div>
+          {unreadNotifCount > 0 && (
+            <button className="bell-read" onClick={markAllNotifsRead}>
+              <CheckCheck size={16} /> Mark all read
             </button>
           )}
-          <button
-            onClick={handleOpenSettings}
-            className="p-1 rounded-full text-[#B8ADA0] hover:text-[#FFF5E6] hover:bg-[#29231C] transition-colors cursor-pointer"
-            title="Notification Settings & iOS Push"
-          >
-            <Settings className="w-4 h-4" />
-          </button>
-          <button
-            onClick={onClose}
-            className="p-1 rounded-full text-[#B8ADA0] hover:text-[#FFF5E6] hover:bg-[#29231C] cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
         </div>
-      </div>
-
-      {/* Quick Web Push Setup Strip */}
-      {!isPushSubscribed && (
-        <div className="mt-2.5 mb-1 p-2.5 sm:p-3 rounded-2xl bg-[#181510] border border-[#393027] flex items-center justify-between gap-2.5 shadow-2xs">
-          <div className="flex items-center gap-2 min-w-0">
-            <div className="w-7 h-7 rounded-xl bg-[#29231C] border border-[#393027] text-[#E5AF45] flex items-center justify-center shrink-0 shadow-2xs">
-              <Zap className="w-3.5 h-3.5 fill-[#E5AF45]" />
+        <div className="bell-list" key={String(unread)}>
+          {!groups.size && (
+            <div className="bell-empty" role="status">
+              {unread ? <CheckCheck size={25} /> : <Bell size={24} />}
+              <strong>{unread ? 'You’re all caught up' : 'No notifications yet'}</strong>
+              <p>
+                {unread
+                  ? 'Switch to All to see past updates.'
+                  : 'Updates about lineups, songs and rehearsals will appear here.'}
+              </p>
             </div>
-            <div className="min-w-0">
-              <p className="text-xs font-bold text-[#FFF5E6] leading-tight">Web Push Alerts</p>
-              <p className="text-[10px] text-[#B8ADA0] truncate">Get alerted when app is closed</p>
-            </div>
-          </div>
-          <button
-            onClick={handleOpenSettings}
-            className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-[#E5AF45] to-[#D69F35] hover:from-[#FFC85C] hover:to-[#E5AF45] active:scale-95 text-[#100E0B] text-[11px] font-black shadow-[0_2px_10px_rgba(229,175,69,0.25)] shrink-0 cursor-pointer transition-all"
-          >
-            Enable
-          </button>
+          )}
+          {[...groups].map(([group, rows]) => (
+            <section key={group}>
+              <h3>{group}</h3>
+              {rows.map(({ item, label, full }) => {
+                const Icon = categories[item.type].icon;
+                return (
+                  <button
+                    key={item.id}
+                    className="bell-row"
+                    data-unread={!item.is_read}
+                    onClick={() => open(item)}
+                  >
+                    <span className={'bell-icon bell-' + item.type}>
+                      <Icon size={18} />
+                    </span>
+                    <span className="bell-copy">
+                      <span className="bell-title">
+                        <strong>
+                          {item.title} <Verified id={item.actor_id} />
+                        </strong>
+                        {!item.is_read && <span className="bell-dot" role="img" aria-label="Unread" />}
+                      </span>
+                      <span>{noticeMessage(item)}</span>
+                      {label && (
+                        <time
+                          title={full}
+                          aria-label={full}
+                          dateTime={new Date(noticeTime(item)).toISOString()}
+                        >
+                          {label}
+                        </time>
+                      )}
+                    </span>
+                    <ChevronRight size={15} />
+                  </button>
+                );
+              })}
+            </section>
+          ))}
         </div>
-      )}
-
-      <div className="max-h-80 overflow-y-auto mt-2 space-y-1.5 divide-y divide-[#393027]/40">
-        {notifications.length === 0 ? (
-          <div className="py-8 text-center text-xs text-[#B8ADA0]">
-            No notifications at the moment.
-          </div>
-        ) : (
-          notifications.map((notif) => (
-            <div
-              key={notif.id}
-              onClick={() => handleClick(notif.id, notif.link_module)}
-              className={`p-2.5 rounded-xl transition-colors cursor-pointer flex gap-3 ${
-                notif.is_read ? 'hover:bg-[#29231C] opacity-75' : 'bg-[#29231C] hover:bg-[#2e2e2e] border border-[#393027]'
-              }`}
-            >
-              <div className="p-2 rounded-lg bg-[#181510] border border-[#393027] shrink-0 self-start shadow-2xs">
-                {getIcon(notif.type)}
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center justify-between gap-2">
-                  <h4 className="text-xs font-semibold text-[#FFF5E6] truncate">
-                    {notif.title}<Verified id={notif.actor_id} />
-                  </h4>
-                  <span className="text-[10px] text-[#B8ADA0] shrink-0">
-                    {notif.created_at}
-                  </span>
-                </div>
-                <p className="text-[11px] text-[#B8ADA0] line-clamp-2 mt-0.5 leading-relaxed">
-                  {notif.message}
-                </p>
-              </div>
-            </div>
-          ))
-        )}
+        <button className="bell-settings" onClick={onOpenSettings}>
+          <Smartphone size={17} /> Phone alert settings <Settings size={16} />
+        </button>
       </div>
-    </div>
-    </>
+    </dialog>
   );
-
-  function markAllAll() {
-    markAllNotifsRead();
-  }
-};
+}

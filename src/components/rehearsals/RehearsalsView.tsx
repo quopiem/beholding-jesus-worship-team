@@ -24,6 +24,7 @@ import { formatDisplayTime } from '../../utils/timeFormat';
 export const RehearsalsView: React.FC = () => {
   const {
     rehearsals,
+    notificationTarget,
     saveRehearsal,
     deleteRehearsal,
     updateRsvp,
@@ -32,6 +33,11 @@ export const RehearsalsView: React.FC = () => {
     setActiveModule
   } = useWorship();
 
+  const noticeCard = React.useRef<HTMLDivElement>(null);
+  React.useLayoutEffect(() => {
+    noticeCard.current?.focus({ preventScroll: true });
+    noticeCard.current?.scrollIntoView({ block: 'center' });
+  }, []);
   const [viewMode, setViewMode] = useState<'agenda' | 'month'>('agenda');
   const [editingRehearsal, setEditingRehearsal] = useState<Rehearsal | null>(null);
   const [isAdding, setIsAdding] = useState(false);
@@ -136,6 +142,8 @@ export const RehearsalsView: React.FC = () => {
             return (
               <div
                 key={reh.id}
+                tabIndex={-1}
+                ref={reh.id === notificationTarget ? noticeCard : undefined}
                 className="bg-theme-card rounded-3xl p-5 sm:p-6 border border-theme-border hover:border-theme-gold/50 shadow-sm transition-all flex flex-col md:flex-row md:items-center justify-between gap-5"
               >
                 {/* Left: Date badge + Event Details */}
