@@ -4,14 +4,16 @@ import { Verified } from '../common/RoleIdentity';
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   Music2,
-  Users,
   Calendar,
   ArrowRight,
   ListMusic,
   ChevronRight,
   Plus,
-  Eye,
-  EyeOff,
+  Maximize2,
+  ChevronDown,
+  X,
+  Sun,
+  Moon,
   RefreshCw,
   BookOpen,
   Radio,
@@ -51,9 +53,9 @@ const WORSHIP_VERSES = [
 
 function getTimeGreeting(now: Date): string {
   const hr = now.getHours();
-  if (hr < 12) return 'Good Morning';
-  if (hr < 18) return 'Good Afternoon';
-  return 'Good Evening';
+  if (hr < 12) return 'Good morning';
+  if (hr < 18) return 'Good afternoon';
+  return 'Good evening';
 }
 
 function getAvailabilityPillStyle(status: TeamMember['availability']) {
@@ -96,7 +98,6 @@ export const DashboardView: React.FC = () => {
 
     isAdmin,
     setPracticeSongId,
-    setIsAuthModalOpen,
     setActiveModule,
     setActiveLineupId,
     openCreateLineup,
@@ -104,7 +105,8 @@ export const DashboardView: React.FC = () => {
   } = useWorship();
 
   const [sharingLineup, setSharingLineup] = useState<ServiceLineup | null>(null);
-  const [isPhotoPeek, setIsPhotoPeek] = useState(false);
+  const photoDialog = React.useRef<HTMLDialogElement>(null);
+  const [verseOpen, setVerseOpen] = useState(false);
   const [verseIdx, setVerseIdx] = useState(() => new Date().getDate() % WORSHIP_VERSES.length);
 
   // Real-time timer to trigger automatic promotion/rotation the exact second a service reaches its end time
@@ -155,38 +157,20 @@ export const DashboardView: React.FC = () => {
   const rawName = (liveMemberRecord?.name || 'Team').trim();
   const nameParts = rawName.split(/\s+/);
   const displayName = nameParts.length >= 3 ? `${nameParts[0]} ${nameParts[1]}` : nameParts[0] || 'Team';
-  const rawRole = (liveMemberRecord?.role_title || '').trim();
-  const displayRole =
-    rawRole && !['random', 'test', 'none', 'n/a', 'na', '-'].includes(rawRole.toLowerCase())
-      ? rawRole
-      : 'Worship Team';
   const [editingAvailability, setEditingAvailability] = useState(false);
   const { current: userAvailability, description } = availabilityInfo(liveMemberRecord);
   const availStyle = getAvailabilityPillStyle(userAvailability);
   const greetingLabel = getTimeGreeting(currentTime);
   const currentVerse = WORSHIP_VERSES[verseIdx % WORSHIP_VERSES.length];
 
-  const nextShortLabel = primaryLineup
-    ? scheduleLabel(primaryLineup.service_date) +
-      ' · ' +
-      primaryLineup.songs.length +
-      (primaryLineup.songs.length === 1 ? ' song' : ' songs')
-    : 'Plan Lineup';
+  const GreetingIcon = currentTime.getHours() >= 18 || currentTime.getHours() < 5 ? Moon : Sun;
 
   const handleCycleVerse = () => {
     setVerseIdx((prev) => (prev + 1) % WORSHIP_VERSES.length);
   };
 
-  const handleOpenNextService = () => {
-    if (primaryLineup) {
-      document.getElementById('home-service')?.scrollIntoView({ block: 'start' });
-    } else {
-      handleCreateLineup();
-    }
-  };
-
   return (
-    <div className="space-y-6 pb-20 md:pb-8 max-w-7xl mx-auto">
+    <div className="space-y-3 md:space-y-4 pb-20 md:pb-8 max-w-7xl mx-auto">
       {editingAvailability && (
         <AvailabilityDialog
           member={liveMemberRecord}
@@ -194,219 +178,63 @@ export const DashboardView: React.FC = () => {
           close={() => setEditingAvailability(false)}
         />
       )}
-      {/* =========================================================================
-          DESKTOP INTERACTIVE WELCOME HERO BANNER (Face-Safe Layout)
-         ========================================================================= */}
-      <div className="hidden md:block group relative overflow-hidden rounded-3xl border border-theme-border hover:border-theme-gold/45 shadow-card bg-theme-bg-secondary min-h-[228px] text-theme-ivory transition-colors duration-300">
-        <div
-          className="absolute inset-0 bg-cover bg-[center_20%] transition-transform duration-700 ease-out group-hover:scale-[1.02]"
-          style={{ backgroundImage: `url('/images/team_welcome_hero.jpg')` }}
-        />
-        {/* Left-anchored gradient keeps team faces on the right bright & visible; fades out completely in Photo Peek mode */}
-        <div
-          className={`absolute inset-0 bg-gradient-to-r from-theme-bg/95 via-theme-bg/70 via-42% to-transparent transition-opacity duration-300 ${
-            isPhotoPeek ? 'opacity-0' : 'opacity-100'
-          }`}
-        />
-
-        {/* Top-Right Photo Peek Toggle (Always reachable without covering faces) */}
-        <button
-          type="button"
-          onClick={() => setIsPhotoPeek((prev) => !prev)}
-          className="absolute top-4 right-4 z-20 px-3 py-1.5 rounded-full bg-theme-bg/75 hover:bg-theme-bg backdrop-blur-md border border-theme-gold/35 text-[11px] font-bold text-theme-ivory hover:text-theme-gold-light flex items-center gap-1.5 transition-all cursor-pointer shadow-sm"
-          title={isPhotoPeek ? 'Show Welcome Controls' : 'View Full Team Photo'}
-        >
-          {isPhotoPeek ? (
-            <EyeOff className="w-3.5 h-3.5 text-theme-gold" />
-          ) : (
-            <Eye className="w-3.5 h-3.5 text-theme-gold" />
-          )}
-          <span>{isPhotoPeek ? 'Show Controls' : 'View Photo'}</span>
-        </button>
-
-        {/* Left Content Column (Never covers faces on right) */}
-        <div
-          className={`relative z-10 p-7 sm:p-8 flex flex-col justify-between min-h-[228px] max-w-lg transition-all duration-300 ${
-            isPhotoPeek ? 'opacity-0 pointer-events-none translate-y-1' : 'opacity-100'
-          }`}
-        >
-          <div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-theme-gold text-[11px] tracking-widest uppercase font-bold drop-shadow-xs">
-                {greetingLabel}
-              </span>
-              <button
-                type="button"
-                onClick={() => setIsAuthModalOpen(true)}
-                className="px-2 py-0.5 rounded-full bg-theme-card/85 hover:bg-theme-surface border border-theme-gold/30 text-[10px] font-bold text-theme-gold-light transition-colors cursor-pointer"
-                title="View or switch account"
-              >
-                {displayRole}
-              </button>
-            </div>
-
-            <h1 className="text-2xl sm:text-[28px] font-extrabold tracking-tight text-theme-ivory mt-1 leading-snug drop-shadow-sm">
-              Welcome, {displayName}!
-            </h1>
-            <p className="text-xs font-semibold text-theme-gold/90 mt-0.5 drop-shadow-xs">
-              Beholding Jesus Worship Team
-            </p>
-
-            {/* Tappable Worship Verse Pill */}
+      <section className="team-welcome" aria-label="Team welcome">
+        <div className="team-panorama">
+          <svg className="welcome-waves" viewBox="0 0 700 200" preserveAspectRatio="none" aria-hidden="true">
+            {Array.from({ length: 6 }, (_, i) => (
+              <path key={i} d={`M0 ${183+i*7} C330 ${250-i*15} 320 ${-20+i*19} 700 56`} />
+            ))}
+          </svg>
+          <img className="welcome-photo" src="/images/team_welcome_hero.jpg" alt="Beholding Jesus worship team" />
+          <div className="welcome-copy">
+            <p><GreetingIcon size={15} aria-hidden="true" />{greetingLabel},</p>
+            <h1 title={rawName}>{displayName}</h1>
             <button
               type="button"
-              onClick={handleCycleVerse}
-              className="mt-2 inline-flex items-center gap-1.5 text-left text-theme-muted hover:text-theme-ivory text-xs italic font-serif transition-colors cursor-pointer group/verse"
-              title="Tap to see another worship verse"
-            >
-              <BookOpen className="w-3.5 h-3.5 text-theme-gold shrink-0" />
-              <span>
-                "{currentVerse.text}" —{' '}
-                <strong className="not-italic text-theme-gold">{currentVerse.ref}</strong>
-              </span>
-            </button>
-          </div>
-
-          {/* Interactive Action Pills Row */}
-          <div className="flex items-center gap-2 flex-wrap pt-4">
-            <button
-              type="button"
+              className={`welcome-status ${availStyle.badge}`}
               onClick={() => setEditingAvailability(true)}
               title={description}
+              aria-label={`Change availability, currently ${userAvailability}`}
               aria-haspopup="dialog"
-              className={`px-3 py-1.5 rounded-full text-[11px] font-bold border backdrop-blur-md flex items-center gap-1.5 transition-all cursor-pointer active:scale-95 ${availStyle.badge}`}
             >
-              <span className={`w-2 h-2 rounded-full ${availStyle.dot}`} />
-              <span>{userAvailability}</span>
-              <RefreshCw className="w-3 h-3 opacity-70" />
-            </button>
-
-            <button
-              type="button"
-              onClick={handleOpenNextService}
-              className="px-3 py-1.5 rounded-full text-[11px] font-bold bg-theme-card/85 hover:bg-theme-surface text-theme-ivory border border-theme-gold/40 hover:border-theme-gold backdrop-blur-md flex items-center gap-1.5 transition-all cursor-pointer active:scale-95"
-            >
-              <Calendar className="w-3.5 h-3.5 text-theme-gold" />
-              <span>{nextShortLabel}</span>
-              <ArrowRight className="w-3 h-3 text-theme-gold" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveModule('vocalists')}
-              className="px-3 py-1.5 rounded-full text-[11px] font-bold bg-theme-card/85 hover:bg-theme-surface text-theme-ivory border border-theme-border hover:border-theme-gold/40 backdrop-blur-md flex items-center gap-1.5 transition-all cursor-pointer active:scale-95"
-            >
-              <Users className="w-3.5 h-3.5 text-theme-gold" />
-              <span>Team ({members.length})</span>
+              <span className={availStyle.dot} />
+              {userAvailability}
+              <ChevronDown size={13} />
             </button>
           </div>
-        </div>
-      </div>
-
-      {/* =========================================================================
-          MOBILE INTERACTIVE HERO (Faces Kept Clear Above)
-         ========================================================================= */}
-      <div className="block md:hidden space-y-4">
-        {/* Mobile Hero Banner */}
-        <div className="relative overflow-hidden rounded-3xl border border-theme-border shadow-card bg-theme-bg-secondary text-theme-ivory min-h-[240px] flex flex-col justify-between p-4">
-          <div
-            className="absolute inset-0 bg-cover bg-[center_14%] transition-transform duration-700"
-            style={{ backgroundImage: `url('/images/team_welcome_hero.jpg')` }}
-          />
-          {/* Bottom-only gradient keeps all team faces visible in the upper area */}
-          <div
-            className={`absolute inset-0 bg-gradient-to-t from-theme-bg/95 via-theme-bg/55 via-40% to-transparent transition-opacity duration-300 ${
-              isPhotoPeek ? 'opacity-0' : 'opacity-100'
-            }`}
-          />
-
-          {/* Compact Top Corners: Role Chip (left) + Photo Peek Toggle (right) */}
-          <div className="relative z-20 flex items-center justify-between gap-2">
-            <button
-              type="button"
-              onClick={() => setIsAuthModalOpen(true)}
-              className={`px-2.5 py-1 rounded-full bg-theme-bg/70 backdrop-blur-md border border-theme-gold/30 text-[10px] font-bold text-theme-gold-light transition-opacity duration-300 cursor-pointer ${
-                isPhotoPeek ? 'opacity-0 pointer-events-none' : 'opacity-100'
-              }`}
-            >
-              {displayRole}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setIsPhotoPeek((prev) => !prev)}
-              className="px-2.5 py-1 rounded-full bg-theme-bg/70 backdrop-blur-md border border-theme-gold/35 text-[10px] font-bold text-theme-ivory flex items-center gap-1 cursor-pointer active:scale-95"
-            >
-              {isPhotoPeek ? (
-                <EyeOff className="w-3 h-3 text-theme-gold" />
-              ) : (
-                <Eye className="w-3 h-3 text-theme-gold" />
-              )}
-              <span>{isPhotoPeek ? 'Show Info' : 'Photo'}</span>
-            </button>
-          </div>
-
-          {/* Compact Bottom Bar: Personalized Welcome + 1-Tap Controls */}
-          <div
-            className={`relative z-10 pt-14 space-y-2 transition-all duration-300 ${
-              isPhotoPeek ? 'opacity-0 pointer-events-none translate-y-2' : 'opacity-100'
-            }`}
+          <button
+            type="button"
+            className="welcome-expand"
+            aria-label="View full team photo"
+            aria-haspopup="dialog"
+            onClick={() => photoDialog.current?.showModal()}
           >
-            <div>
-              <p className="text-[10px] font-bold uppercase tracking-widest text-theme-gold drop-shadow-xs">
-                {greetingLabel} • Beholding Jesus Worship Team
-              </p>
-              <h2 className="text-xl font-extrabold text-theme-ivory leading-tight drop-shadow-sm mt-0.5">
-                Welcome, {displayName}!
-              </h2>
-              <button
-                type="button"
-                onClick={handleCycleVerse}
-                className="mt-0.5 text-[11px] text-theme-muted italic font-serif flex items-center gap-1 text-left cursor-pointer"
-              >
-                <BookOpen className="w-3 h-3 text-theme-gold shrink-0" />
-                <span className="truncate max-w-[305px]">
-                  "{currentVerse.text}" —{' '}
-                  <strong className="not-italic text-theme-gold">{currentVerse.ref}</strong>
-                </span>
-              </button>
-            </div>
-
-            {/* Single Organized Interactive Pill Row on Phone */}
-            <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
-              <button
-                type="button"
-                onClick={() => setEditingAvailability(true)}
-                title={description}
-                aria-haspopup="dialog"
-                className={`px-2.5 py-1 rounded-full text-[10.5px] font-bold border backdrop-blur-md flex items-center gap-1.5 transition-all cursor-pointer active:scale-95 ${availStyle.badge}`}
-              >
-                <span className={`w-1.5 h-1.5 rounded-full ${availStyle.dot}`} />
-                <span>{userAvailability}</span>
-                <RefreshCw className="w-2.5 h-2.5 opacity-75" />
-              </button>
-
-              <button
-                type="button"
-                onClick={handleOpenNextService}
-                className="px-2.5 py-1 rounded-full text-[10.5px] font-bold bg-theme-card/85 text-theme-ivory border border-theme-gold/40 backdrop-blur-md flex items-center gap-1 transition-all cursor-pointer active:scale-95"
-              >
-                <Calendar className="w-3 h-3 text-theme-gold" />
-                <span>{nextShortLabel}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setActiveModule('vocalists')}
-                className="px-2.5 py-1 rounded-full text-[10.5px] font-bold bg-theme-card/85 text-theme-ivory border border-theme-border backdrop-blur-md flex items-center gap-1 transition-all cursor-pointer active:scale-95"
-              >
-                <Users className="w-3 h-3 text-theme-gold" />
-                <span>Team ({members.length})</span>
-              </button>
-            </div>
-          </div>
+            <Maximize2 size={16} />
+          </button>
         </div>
-      </div>
+        <dialog
+          className="welcome-lightbox"
+          aria-label="Worship team photo"
+          ref={photoDialog}
+          onClick={e => { if (e.target === e.currentTarget) photoDialog.current?.close(); }}
+        >
+          <img src="/images/team_welcome_hero.jpg" alt="Beholding Jesus worship team" />
+          <button type="button" aria-label="Close photo" onClick={() => photoDialog.current?.close()}>
+            <X size={20} />
+          </button>
+        </dialog>
+        <div className="welcome-verse">
+          <button type="button" aria-expanded={verseOpen} onClick={() => setVerseOpen(!verseOpen)}>
+            <BookOpen size={16} aria-hidden="true" />
+            <span>{currentVerse.text}</span>
+            <strong>{currentVerse.ref}</strong>
+            <ChevronDown size={14} aria-hidden="true" />
+          </button>
+          <button type="button" aria-label="Show another verse" onClick={handleCycleVerse}>
+            <RefreshCw size={14} />
+          </button>
+        </div>
+      </section>
 
       <div className="home-layout">
         <div className="home-column">

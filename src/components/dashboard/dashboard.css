@@ -163,3 +163,155 @@ button.home-panel:hover {
     gap: 0.4rem;
   }
 }
+
+.team-welcome {
+  container-type: inline-size;
+  background: #211b15;
+  border: 1px solid #51402c;
+  border-radius: 20px;
+  overflow: hidden;
+}
+.team-welcome button { cursor: pointer; }
+.team-welcome button:focus-visible { outline: 2px solid #ffd580; outline-offset: -2px; }
+.team-panorama {
+  --height: clamp(145px, 40cqw, 165px);
+  --picture: min(61%, calc(var(--height) * 1.93));
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  min-height: var(--height);
+  background: radial-gradient(ellipse at 28% 8%, #53371d, transparent 75%), #1a120e;
+  overflow: hidden;
+}
+.team-panorama::before {
+  content: '';
+  position: absolute;
+  inset: -30px -20px -30px 20%;
+  background: url('/images/team_welcome_hero.jpg') center 35% / cover;
+  filter: blur(26px);
+  opacity: .52;
+  mask-image: linear-gradient(90deg, transparent, black 80%);
+  z-index: -2;
+}
+.welcome-waves {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(100% - var(--picture) + 16%);
+  height: 100%;
+  fill: none;
+  stroke: #ffcf762b;
+  stroke-width: .9;
+  mask-image: linear-gradient(90deg, transparent, black 62%, transparent);
+  z-index: -1;
+}
+.welcome-photo {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: var(--picture);
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 23%;
+  mask-image: linear-gradient(90deg, transparent, #000d 10%, black 18%);
+  z-index: -1;
+}
+.welcome-copy {
+  padding: 12px 0 12px clamp(13px, 4cqw, 46px);
+  width: calc(100% - var(--picture) + 4%);
+  color: #fff5e6;
+}
+.welcome-copy p {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: #f8cd85;
+  font-weight: 600;
+  font-size: clamp(11px, 3.2cqw, 15px);
+}
+.welcome-copy h1 {
+  font: 600 clamp(19px, 6.15cqw, 44px)/1.14 Georgia, serif;
+  letter-spacing: -.04em;
+  margin: 4px 0 14px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.welcome-status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-width: 1px;
+  border-radius: 18px;
+  padding: 5px 10px;
+  min-height: 34px;
+  max-width: 100%;
+  font-size: clamp(11px, 2cqw, 13px);
+  font-weight: 650;
+  line-height: 1.2;
+}
+.welcome-status span { width: 7px; height: 7px; border-radius: 50%; }
+.welcome-status :is(span,svg) { flex-shrink: 0; }
+.welcome-expand, .welcome-lightbox button {
+  display: grid;
+  place-items: center;
+  background: #160f09ad;
+  backdrop-filter: blur(8px);
+  color: #fff7ec;
+  border: 1px solid #fff4;
+  border-radius: 50%;
+  width: 36px;
+  height: 36px;
+}
+.welcome-expand { position: absolute; bottom: 8px; right: 8px; }
+.welcome-expand:hover, .welcome-lightbox button:hover { background: #241a10; color: #ffcf76; }
+body:has(.welcome-lightbox[open]) { overflow: hidden; }
+.welcome-lightbox {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  max-width: 96vw;
+  max-height: 96dvh;
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+.welcome-lightbox::backdrop { background: #090705ed; }
+.welcome-lightbox img { width: min(96vw, 128dvh); max-height: 96dvh; object-fit: contain; border-radius: 16px; }
+.welcome-lightbox button { position: fixed; top: max(12px, env(safe-area-inset-top)); right: 12px; width: 44px; height: 44px; }
+.welcome-verse {
+  display: flex;
+  align-items: center;
+  color: #e1d6c6;
+  border-top: 1px solid #ebc6892b;
+}
+.welcome-verse button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  gap: 9px;
+  color: #eac27a;
+}
+.welcome-verse button:first-child { padding: 8px 10px 8px clamp(13px, 4cqw, 46px); min-width: 0; flex: 1; }
+.welcome-verse button:last-child { width: 42px; border-left: 1px solid #ffffff14; flex-shrink: 0; }
+.welcome-verse button:hover { background: #ffcf760b; }
+.welcome-verse svg { flex-shrink: 0; }
+.welcome-verse span { font: italic 15px/1.45 Georgia, serif; color: #efe1ce; text-align: left; flex: 1; min-width: 0; }
+.welcome-verse strong { font-size: 11px; font-weight: 650; }
+.welcome-verse [aria-expanded=false] span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.welcome-verse [aria-expanded=true] svg:last-child { transform: rotate(180deg); }
+@container (min-width: 500px) {
+  .team-panorama { --height: clamp(180px, 22cqw, 200px); --picture: min(58%, calc(var(--height) * 1.93)); }
+  .welcome-expand { right: 14px; bottom: 14px; }
+}
+@container (max-width: 370px) {
+  .welcome-copy p svg { display: none; }
+  .welcome-status { padding-inline: 6px; gap: 4px; }
+  .welcome-verse button { gap: 6px; }
+  .welcome-verse span { font-size: 14px; }
+}
+@container (max-width: 330px) {
+  .team-panorama { --picture: 58%; }
+  .welcome-copy h1 { font-size: 19px; }
+}
