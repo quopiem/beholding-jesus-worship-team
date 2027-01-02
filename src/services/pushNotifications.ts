@@ -4,8 +4,17 @@
 
 import { getSupabase } from './supabase';
 
-export const PUBLIC_VAPID_KEY =
-  'BCykR7uJot_OyVgiG_UVZlgqyRvVvFXhtrgXkAv7mKxpbK61PaNh1jw9nZTUoDEJLu1dSWZ3xHlaU64KOeCgxGE';
+export const PUBLIC_VAPID_KEY = (
+  import.meta.env.VITE_VAPID_PUBLIC_KEY ||
+  'BCykR7uJot_OyVgiG_UVZlgqyRvVvFXhtrgXkAv7mKxpbK61PaNh1jw9nZTUoDEJLu1dSWZ3xHlaU64KOeCgxGE'
+).trim();
+
+export interface PushServerConfig {
+  configured: boolean;
+  publicKey: string;
+  reachable: boolean;
+  error?: string;
+}
 
 export interface PushCategoryPreferences {
   lineup: boolean;
@@ -128,6 +137,57 @@ export async function registerServiceWorker(): Promise<ServiceWorkerRegistration
   }
 }
 
+// Fetch active VAPID public key and delivery configuration status from server
+export async function fetchPushServerConfig(): Promise<PushServerConfig> {
+  try {
+    const res = await fetch('/api/send-push', {
+      method: 'GET',
+      cache: 'no-store',
+      signal: AbortSignal.timeout(8000),
+    });
+    const contentType = res.headers.get('content-type') || '';
+    if (res.ok && contentType.includes('application/json')) {
+      const data = await res.json();
+      if (typeof data?.publicKey === 'string' && data.publicKey.trim()) {
+        return {
+          configured: Boolean(data.configured),
+          publicKey: data.publicKey.trim(),
+          reachable: true,
+          error: data.error,
+        };
+      }
+    }
+  } catch (err) {
+    // Offline or dev server unreachable; fall back to client key
+  }
+  return {
+    configured: true,
+    publicKey: PUBLIC_VAPID_KEY,
+    reachable: false,
+  };
+}
+
+// Check if an existing PushSubscription matches the expected VAPID public key
+export function subscriptionMatchesKey(
+  sub: PushSubscription | null,
+  expectedPublicKey: string
+): boolean {
+  if (!sub) return false;
+  const subKeyBuffer = sub.options?.applicationServerKey;
+  if (!subKeyBuffer) return true;
+  try {
+    const actual = new Uint8Array(subKeyBuffer);
+    const expected = urlBase64ToUint8Array(expectedPublicKey);
+    if (actual.length !== expected.length) return false;
+    for (let i = 0; i < actual.length; i++) {
+      if (actual[i] !== expected[i]) return false;
+    }
+    return true;
+  } catch {
+    return true;
+  }
+}
+
 // Check existing subscription
 export async function getExistingSubscription(): Promise<PushSubscription | null> {
   if (!isPushSupported()) return null;
@@ -160,7 +220,7 @@ export async function subscribeUserToPush(userId: string): Promise<{
   }
 
   try {
-    // 1. Request user permission on click
+    // 1. Request user permission on click first (preserves iOS Safari user gesture)
     const permission = await Notification.requestPermission();
     if (permission !== 'granted') {
       return {
@@ -172,7 +232,18 @@ export async function subscribeUserToPush(userId: string): Promise<{
       };
     }
 
-    // 2. Ensure Service Worker is registered
+    // 2. Fetch active server VAPID configuration
+    const serverConfig = await fetchPushServerConfig();
+    if (serverConfig.reachable && !serverConfig.configured) {
+      return {
+        success: false,
+        error:
+          serverConfig.error ||
+          'Push delivery is not configured on the server yet. Set VAPID_PRIVATE_KEY in environment variables.',
+      };
+    }
+
+    // 3. Ensure Service Worker is registered
     let reg = await navigator.serviceWorker.getRegistration();
     if (!reg) {
       reg = (await registerServiceWorker()) || undefined;
@@ -181,9 +252,25 @@ export async function subscribeUserToPush(userId: string): Promise<{
       return { success: false, error: 'Failed to initialize service worker registration.' };
     }
 
-    // 3. Obtain Push Subscription with Public VAPID Key
-    const applicationServerKey = urlBase64ToUint8Array(PUBLIC_VAPID_KEY);
+    // 4. Obtain Push Subscription with active Public VAPID Key (rotating stale subscriptions automatically)
+    const activePublicKey = serverConfig.publicKey || PUBLIC_VAPID_KEY;
+    const applicationServerKey = urlBase64ToUint8Array(activePublicKey);
+    const supabase = getSupabase();
+
     let sub = await reg.pushManager.getSubscription();
+    if (sub && !subscriptionMatchesKey(sub, activePublicKey)) {
+      const oldEndpoint = sub.endpoint;
+      await sub.unsubscribe();
+      if (supabase) {
+        await supabase
+          .from('push_subscriptions')
+          .delete()
+          .eq('user_id', userId)
+          .eq('endpoint', oldEndpoint);
+      }
+      sub = null;
+    }
+
     if (!sub) {
       sub = await reg.pushManager.subscribe({
         userVisibleOnly: true,
@@ -191,13 +278,12 @@ export async function subscribeUserToPush(userId: string): Promise<{
       });
     }
 
-    // 4. Extract subscription keys
+    // 5. Extract subscription keys
     const rawKeys = sub.toJSON().keys;
     const p256dh = rawKeys?.p256dh || '';
     const auth = rawKeys?.auth || '';
 
-    // 5. Store / sync subscription in Supabase
-    const supabase = getSupabase();
+    // 6. Store / sync subscription in Supabase
     if (supabase) {
       const platformStr = iosStatus.isIOSDevice
         ? 'ios-pwa'
@@ -324,7 +410,13 @@ export interface BroadcastPushPayload {
 // Dispatches a Web Push alert to all registered and eligible devices via Vercel serverless function
 export async function dispatchPushBroadcast(
   payload: BroadcastPushPayload
-): Promise<{ success: boolean; sentCount?: number; failedCount?:number; error?: string }> {
+): Promise<{
+  success: boolean;
+  sentCount?: number;
+  failedCount?: number;
+  message?: string;
+  error?: string;
+}> {
   try {
     const res = await fetch('/api/send-push', {
       signal: AbortSignal.timeout(15000),
@@ -341,7 +433,13 @@ export async function dispatchPushBroadcast(
     }
 
     const data = await res.json();
-    return { success: true, sentCount: data.sentCount, failedCount:data.failedCount };
+    return {
+      success: true,
+      sentCount: data.sentCount,
+      failedCount: data.failedCount,
+      message: data.message,
+      ...(data.sentCount === 0 && data.message ? { error: data.message } : {}),
+    };
   } catch (err: any) {
     console.warn('dispatchPushBroadcast warning:', err);
     return { success: false, error: err?.message || 'Network error' };

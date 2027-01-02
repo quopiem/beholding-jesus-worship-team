@@ -21,6 +21,8 @@ import {
   subscribeUserToPush,
   unsubscribeUserFromPush,
   getExistingSubscription,
+  fetchPushServerConfig,
+  subscriptionMatchesKey,
   getStoredPushPreferences,
   saveStoredPushPreferences,
   syncPushPreferencesToSupabase,
@@ -47,7 +49,10 @@ export const NotificationSettingsModal: React.FC<NotificationSettingsModalProps>
   });
 
   const [isSubscribed, setIsSubscribed] = useState(false);
-  const [permissionState, setPermissionState] = useState<NotificationPermission>('default');
+  const [needsKeyRefresh, setNeedsKeyRefresh] = useState(false);
+  const [serverConfigured, setServerConfigured] = useState(true);
+  const [serverError, setServerError] = useState<string | null>(null);
+  const [, setPermissionState] = useState<NotificationPermission>('default');
   const [loading, setLoading] = useState(false);
   const [testing, setTesting] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error' | 'info'; text: string } | null>(null);
@@ -68,14 +73,31 @@ export const NotificationSettingsModal: React.FC<NotificationSettingsModalProps>
       setPermissionState(Notification.permission);
     }
 
-    getExistingSubscription().then((sub) => {
-      setIsSubscribed(!!sub);
+    let cancelled = false;
+    Promise.all([getExistingSubscription(), fetchPushServerConfig()]).then(([sub, cfg]) => {
+      if (cancelled) return;
+      if (cfg.reachable && !cfg.configured) {
+        setServerConfigured(false);
+        setServerError(
+          cfg.error ||
+            'Push delivery is not configured on the server. Add VAPID_PRIVATE_KEY to your environment variables.'
+        );
+        setIsSubscribed(!!sub);
+        setNeedsKeyRefresh(false);
+      } else {
+        setServerConfigured(true);
+        setServerError(null);
+        const keyMatches = sub ? subscriptionMatchesKey(sub, cfg.publicKey) : false;
+        setIsSubscribed(!!sub && keyMatches);
+        setNeedsKeyRefresh(!!sub && !keyMatches);
+      }
     });
 
     // Keep guide collapsed initially so the Enable button is immediately visible without scrolling
     setIsGuideOpen(false);
 
     return () => {
+      cancelled = true;
       document.body.style.overflow = originalOverflow;
     };
   }, [isOpen]);
@@ -100,7 +122,7 @@ export const NotificationSettingsModal: React.FC<NotificationSettingsModalProps>
       } else {
         setFeedback({
           type: 'error',
-          text: res.error || 'No devices accepted the test notification.',
+          text: res.error || res.message || 'No devices accepted the test notification.',
         });
       }
     } catch (err: any) {
@@ -130,6 +152,9 @@ export const NotificationSettingsModal: React.FC<NotificationSettingsModalProps>
       const res = await subscribeUserToPush(currentUser.id);
       if (res.success) {
         setIsSubscribed(true);
+        setNeedsKeyRefresh(false);
+        setServerConfigured(true);
+        setServerError(null);
         setPermissionState('granted');
         await syncPushPreferencesToSupabase(currentUser.id, preferences, true);
         setFeedback({
@@ -158,6 +183,7 @@ export const NotificationSettingsModal: React.FC<NotificationSettingsModalProps>
     try {
       await unsubscribeUserFromPush(currentUser.id);
       setIsSubscribed(false);
+      setNeedsKeyRefresh(false);
       await syncPushPreferencesToSupabase(currentUser.id, preferences, false);
       setFeedback({
         type: 'info',
@@ -221,10 +247,20 @@ export const NotificationSettingsModal: React.FC<NotificationSettingsModalProps>
               <span className="text-xs font-extrabold uppercase tracking-wider text-[#FFF5E6]">
                 Web Push Notifications
               </span>
-              {isSubscribed ? (
+              {!serverConfigured ? (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#E57373]/15 text-[#E57373] border border-[#E57373]/30">
+                  <AlertCircle className="w-3.5 h-3.5 text-[#E57373]" />
+                  Server Not Configured
+                </span>
+              ) : isSubscribed ? (
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#79BB8B]/15 text-[#79BB8B] border border-[#79BB8B]/30 shadow-2xs">
                   <CheckCircle2 className="w-3.5 h-3.5 text-[#79BB8B]" />
                   Active & Subscribed
+                </span>
+              ) : needsKeyRefresh ? (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#E5AF45]/15 text-[#FFC85C] border border-[#E5AF45]/30">
+                  <AlertCircle className="w-3.5 h-3.5 text-[#FFC85C]" />
+                  Reconnect Needed
                 </span>
               ) : (
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#29231C] text-[#B8ADA0] border border-[#393027]">
@@ -238,6 +274,22 @@ export const NotificationSettingsModal: React.FC<NotificationSettingsModalProps>
               Get notified for new Sunday lineups, singer assignments, and rehearsals even when this app is closed or locked.
             </p>
 
+            {!serverConfigured && serverError && (
+              <div className="p-3 rounded-xl text-xs flex items-start gap-2 bg-[#E5AF45]/15 text-[#FFC85C] border border-[#E5AF45]/30">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span className="leading-relaxed font-medium">{serverError}</span>
+              </div>
+            )}
+
+            {serverConfigured && needsKeyRefresh && (
+              <div className="p-3 rounded-xl text-xs flex items-start gap-2 bg-[#E5AF45]/15 text-[#FFC85C] border border-[#E5AF45]/30">
+                <Info className="w-4 h-4 shrink-0 mt-0.5" />
+                <span className="leading-relaxed font-medium">
+                  Server push keys were updated. Tap below once to reconnect this device.
+                </span>
+              </div>
+            )}
+
             {/* Action Buttons */}
             <div className="space-y-2">
               {!isSubscribed ? (
@@ -247,7 +299,13 @@ export const NotificationSettingsModal: React.FC<NotificationSettingsModalProps>
                   className="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-[#E5AF45] to-[#D69F35] hover:from-[#FFC85C] hover:to-[#E5AF45] active:scale-[0.98] text-[#100E0B] font-black text-xs sm:text-sm shadow-[0_4px_16px_rgba(229,175,69,0.25)] hover:shadow-[0_6px_22px_rgba(229,175,69,0.38)] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                 >
                   <Zap className="w-4 h-4 text-[#100E0B] fill-[#100E0B]" />
-                  <span>{loading ? 'Activating...' : 'Enable Web Push Notifications'}</span>
+                  <span>
+                    {loading
+                      ? 'Activating...'
+                      : needsKeyRefresh
+                      ? 'Reconnect Web Push Notifications'
+                      : 'Enable Web Push Notifications'}
+                  </span>
                 </button>
               ) : (
                 <>

@@ -1,12 +1,21 @@
 import * as webpush from 'web-push';
 import { createClient } from '@supabase/supabase-js';
+import { createECDH } from 'node:crypto';
+
+const DEFAULT_VAPID_PUBLIC_KEY =
+  'BCykR7uJot_OyVgiG_UVZlgqyRvVvFXhtrgXkAv7mKxpbK61PaNh1jw9nZTUoDEJLu1dSWZ3xHlaU64KOeCgxGE';
+const DEFAULT_VAPID_SUBJECT = 'mailto:worship@beholdingjesus.org';
+
+function cleanEnv(value?: string): string {
+  return (value || '').trim().replace(/^['"]|['"]$/g, '').trim();
+}
 
 function getSupabaseUrl(): string {
-  let url = (
+  let url = cleanEnv(
     process.env.VITE_SUPABASE_URL ||
-    process.env.SUPABASE_URL ||
-    'https://qemwqoamnvswfffzxqkv.supabase.co'
-  ).trim();
+      process.env.SUPABASE_URL ||
+      'https://qemwqoamnvswfffzxqkv.supabase.co'
+  );
 
   // Discard dead/obsolete project URLs
   if (url.includes('rhdonxpn') || url.includes('rpeevqhw')) {
@@ -24,38 +33,99 @@ function getSupabaseUrl(): string {
 }
 
 function getSupabaseKey(): string {
-  const key = (
+  return cleanEnv(
     process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.VITE_SUPABASE_ANON_KEY ||
-    'sb_publishable_Tv9Zb_xjkXsGN3bvQ-Z9NA_5VAJvGUs'
-  ).trim();
-  return key;
+      process.env.VITE_SUPABASE_ANON_KEY ||
+      'sb_publishable_Tv9Zb_xjkXsGN3bvQ-Z9NA_5VAJvGUs'
+  );
 }
 
-const VAPID_PUBLIC_KEY =
-  process.env.VAPID_PUBLIC_KEY ||
-  'BCykR7uJot_OyVgiG_UVZlgqyRvVvFXhtrgXkAv7mKxpbK61PaNh1jw9nZTUoDEJLu1dSWZ3xHlaU64KOeCgxGE';
-const VAPID_PRIVATE_KEY = process.env.VAPID_PRIVATE_KEY;
-const VAPID_SUBJECT =
-  process.env.VAPID_SUBJECT || 'mailto:worship@beholdingjesus.org';
+export function resolveVapidConfig(env: NodeJS.ProcessEnv = process.env):
+  | { configured: true; publicKey: string; privateKey: string; subject: string }
+  | { configured: false; publicKey: string; subject: string; error: string } {
+  const privateKey = cleanEnv(env.VAPID_PRIVATE_KEY);
+  const configuredPublic = cleanEnv(env.VAPID_PUBLIC_KEY || env.VITE_VAPID_PUBLIC_KEY);
+  const subject = cleanEnv(env.VAPID_SUBJECT) || DEFAULT_VAPID_SUBJECT;
+  const fallbackPublicKey = configuredPublic || DEFAULT_VAPID_PUBLIC_KEY;
+
+  if (!privateKey) {
+    return {
+      configured: false,
+      publicKey: fallbackPublicKey,
+      subject,
+      error:
+        'Push delivery is not configured. Add VAPID_PRIVATE_KEY to your server environment variables.',
+    };
+  }
+
+  try {
+    const rawPrivate = Buffer.from(privateKey, 'base64url');
+    if (rawPrivate.length !== 32) {
+      return {
+        configured: false,
+        publicKey: fallbackPublicKey,
+        subject,
+        error: 'Invalid VAPID_PRIVATE_KEY format (expected a 32-byte base64url P-256 key).',
+      };
+    }
+
+    const ecdh = createECDH('prime256v1');
+    ecdh.setPrivateKey(rawPrivate);
+    const derivedPublicKey = ecdh.getPublicKey().toString('base64url');
+
+    if (configuredPublic && configuredPublic !== derivedPublicKey) {
+      return {
+        configured: false,
+        publicKey: derivedPublicKey,
+        subject,
+        error: 'VAPID_PUBLIC_KEY does not match VAPID_PRIVATE_KEY.',
+      };
+    }
+
+    // Validate subject & keypair against web-push
+    webpush.setVapidDetails(subject, derivedPublicKey, privateKey);
+
+    return {
+      configured: true,
+      publicKey: derivedPublicKey,
+      privateKey,
+      subject,
+    };
+  } catch (err: any) {
+    return {
+      configured: false,
+      publicKey: fallbackPublicKey,
+      subject,
+      error: `Invalid VAPID configuration: ${err?.message || 'check VAPID_PRIVATE_KEY'}`,
+    };
+  }
+}
 
 export default async function handler(req: any, res: any) {
+  res.setHeader('Cache-Control', 'no-store');
+
   // CORS Preflight
   if (req.method === 'OPTIONS') {
     res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
     return res.status(200).end();
   }
 
+  if (req.method === 'GET') {
+    const vapid = resolveVapidConfig();
+    return res.status(200).json({
+      configured: vapid.configured,
+      publicKey: vapid.publicKey,
+      ...(vapid.configured ? {} : { error: vapid.error }),
+    });
+  }
+
   if (req.method !== 'POST') {
-    return res.status(405).json({ error: 'Method not allowed. Use POST.' });
+    return res.status(405).json({ error: 'Method not allowed. Use GET or POST.' });
   }
 
   try {
-    const supabase = createClient(getSupabaseUrl(), getSupabaseKey(), {
-      auth: { persistSession: false },
-    });
     let bodyData = req.body;
     if (typeof bodyData === 'string') {
       try {
@@ -72,8 +142,15 @@ export default async function handler(req: any, res: any) {
     }
 
     // Configure web-push with VAPID keys
-    if (!VAPID_PRIVATE_KEY) return res.status(503).json({error:'Push delivery is not configured.'});
-    webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
+    const vapid = resolveVapidConfig();
+    if (!vapid.configured) {
+      return res.status(503).json({ error: vapid.error });
+    }
+    webpush.setVapidDetails(vapid.subject, vapid.publicKey, vapid.privateKey);
+
+    const supabase = createClient(getSupabaseUrl(), getSupabaseKey(), {
+      auth: { persistSession: false },
+    });
 
     // 1. Fetch all registered device subscriptions
     const { data: subscriptions, error: subError } = await supabase
@@ -138,6 +215,7 @@ export default async function handler(req: any, res: any) {
 
     let sentCount = 0;
     let failedCount = 0;
+    let keyMismatchCount = 0;
     const pruneEndpoints: string[] = [];
 
     // 5. Broadcast to each device
@@ -166,6 +244,8 @@ export default async function handler(req: any, res: any) {
         // If Apple APNs / Google FCM reports endpoint is dead (404 or 410 Gone)
         if (err?.statusCode === 404 || err?.statusCode === 410) {
           pruneEndpoints.push(sub.endpoint);
+        } else if (err?.statusCode === 401 || err?.statusCode === 403) {
+          keyMismatchCount++;
         }
       }
     });
@@ -180,11 +260,20 @@ export default async function handler(req: any, res: any) {
         .in('endpoint', pruneEndpoints);
     }
 
+    const message =
+      sentCount === 0 && keyMismatchCount > 0
+        ? 'Subscribed device(s) use an older VAPID key. Reconnect notifications in Notification Settings on each device.'
+        : sentCount === 0 && eligibleSubscriptions.length === 0
+        ? 'No eligible push subscriptions matched notification preferences.'
+        : undefined;
+
     return res.status(200).json({
       success: true,
       sentCount,
       failedCount,
+      keyMismatchCount,
       total: eligibleSubscriptions.length,
+      ...(message ? { message } : {}),
     });
   } catch (err: any) {
     console.error('send-push handler exception:', err);
