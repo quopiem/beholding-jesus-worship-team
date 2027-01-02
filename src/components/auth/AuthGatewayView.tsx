@@ -438,8 +438,8 @@ export const AuthGatewayView: React.FC = () => {
     : registering
       ? securityStep
         ? 'Finish setting up your account for @' + regUsername + '.'
-        : 'Tell us your name and how you serve.'
-      : 'Sign in to see your songs, lineups and schedule.';
+        : 'Start with your name and ministry role.'
+      : 'Your songs, lineups and rehearsals in one place.';
   const submitLabel = resetting
     ? ['Send code', 'Verify code', 'Save password'][step]
     : registering
@@ -477,6 +477,10 @@ export const AuthGatewayView: React.FC = () => {
 
   const page = google ? 'google' : viewMode + step;
   const title = React.useRef<HTMLHeadingElement>(null);
+  const installDialog = React.useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (showInstallHelp) installDialog.current?.showModal();
+  }, [showInstallHelp]);
   const previousPage = React.useRef(page);
   useEffect(() => {
     if (previousPage.current === page) return;
@@ -496,6 +500,11 @@ export const AuthGatewayView: React.FC = () => {
             </div>
           </div>
           <div className="entry-motto">
+            <div className="entry-wave" aria-hidden="true">
+              {[5, 10, 17, 9, 24, 34, 20, 13, 26, 17, 9, 14, 7, 4].map((height, i) => (
+                <span key={i} style={{ height }} />
+              ))}
+            </div>
             Worship together.
             <br />
             <em>Anywhere, anytime.</em>
@@ -581,7 +590,7 @@ export const AuthGatewayView: React.FC = () => {
             )
           )}
           {!google && (resetting || registering) && (
-            <ol className="entry-progress">
+            <ol className="entry-progress" aria-label={resetting ? "Password reset steps" : "Registration steps"}>
               {steps.map((label, i) => (
                 <li key={label} aria-current={i === step ? 'step' : undefined} data-complete={i < step}>
                   {i < step ? <CheckCircle2 /> : <span>{i + 1}</span>}
@@ -686,7 +695,7 @@ export const AuthGatewayView: React.FC = () => {
                       >
                         {usernameStatus.checking
                           ? 'Checking username…'
-                          : usernameStatus.message || '3–25 letters, numbers, periods or underscores.'}
+                          : usernameStatus.message || (usernameStatus.available === false ? 'Choose a different username.' : '3–25 letters, numbers, periods or underscores.')}
                       </span>
                     }
                   />
@@ -747,7 +756,7 @@ export const AuthGatewayView: React.FC = () => {
                     placeholder="you@example.com"
                     value={regEmail}
                     onChange={(e) => setRegEmail(e.target.value)}
-                    hint="Verify by email after signup to reset your password yourself."
+                    hint="Verify this email after signup so you can reset your password."
                   />
                   <PasswordPair
                     password={regPassword}
@@ -870,9 +879,12 @@ export const AuthGatewayView: React.FC = () => {
         </section>
         {/* Install Help Bottom Sheet Modal */}
         {showInstallHelp && (
-          <div
-            className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-3 sm:p-4 animate-fade-in"
-            onClick={() => setShowInstallHelp(false)}
+          <dialog
+            ref={installDialog}
+            className="entry-install-dialog"
+            aria-label="Install Worship Team App"
+            onClose={() => setShowInstallHelp(false)}
+            onClick={() => installDialog.current?.close()}
           >
             <div
               className="bg-[#211C17] rounded-3xl max-w-sm w-full p-5 shadow-2xl border border-[#393027] animate-slide-up text-[#FFF5E6]"
@@ -884,7 +896,7 @@ export const AuthGatewayView: React.FC = () => {
                   <h3 className="text-sm font-bold text-[#FFF5E6]">Install Worship Team App</h3>
                 </div>
                 <button
-                  onClick={() => setShowInstallHelp(false)}
+                  onClick={() => installDialog.current?.close()}
                   aria-label="Close install help"
                   className="p-1 rounded-full text-[#B8ADA0] hover:text-[#FFF5E6] cursor-pointer"
                 >
@@ -918,13 +930,13 @@ export const AuthGatewayView: React.FC = () => {
 
               <button
                 type="button"
-                onClick={() => setShowInstallHelp(false)}
+                onClick={() => installDialog.current?.close()}
                 className="w-full py-2.5 rounded-2xl bg-[#E5AF45] hover:bg-[#FFC85C] text-[#100E0B] text-xs font-bold transition-colors cursor-pointer shadow-sm"
               >
                 Got It
               </button>
             </div>
-          </div>
+          </dialog>
         )}
       </div>
     </main>

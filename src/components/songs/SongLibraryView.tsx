@@ -363,7 +363,7 @@ export const SongLibraryView: React.FC = () => {
             Song Library
           </h1>
           <p className="text-xs text-theme-muted mt-0.5 leading-snug">
-            {songs.length} worship songs organized by category, keys, lyrics & chords
+            {songs.length} {songs.length === 1 ? 'song' : 'songs'} · Keys, lyrics and chords
           </p>
         </div>
       </div>
@@ -395,7 +395,8 @@ export const SongLibraryView: React.FC = () => {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by title, artist, composer or lyrics..."
+            aria-label="Search by title, artist, composer or lyrics"
+            placeholder="Search songs or artists"
             className="w-full text-xs sm:text-[13px] pl-10 pr-4 py-2.5 rounded-full border border-theme-border bg-theme-card text-theme-ivory focus:border-theme-gold focus:outline-none transition-all placeholder:text-theme-muted/60 font-medium"
           />
         </div>

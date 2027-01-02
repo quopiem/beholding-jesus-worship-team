@@ -1,3 +1,5 @@
+import { localDay } from '../../utils/availability';
+import { monthDays } from '../../utils/monthDays';
 import React, { useState } from 'react';
 import {
   Calendar as CalendarIcon,
@@ -43,11 +45,11 @@ export const RehearsalsView: React.FC = () => {
   const [isAdding, setIsAdding] = useState(false);
 
   // Month navigation
-  const [currentDate, setCurrentDate] = useState(new Date(2025, 10, 1)); // Nov 2025
+  const [currentDate, setCurrentDate] = useState(() => new Date());
 
   const year = currentDate.getFullYear();
   const month = currentDate.getMonth();
-  const monthName = currentDate.toLocaleString('default', { month: 'long' });
+  const monthName = currentDate.toLocaleString('en-US', { month: 'long' });
 
   const prevMonth = () => setCurrentDate(new Date(year, month - 1, 1));
   const nextMonth = () => setCurrentDate(new Date(year, month + 1, 1));
@@ -60,7 +62,7 @@ export const RehearsalsView: React.FC = () => {
   return (
     <div className="space-y-5 pb-20 md:pb-8 max-w-7xl mx-auto">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="flex items-center gap-2.5">
           <div className="p-2.5 rounded-2xl bg-theme-bg-secondary border border-theme-border text-theme-gold shadow-sm">
             <CalendarIcon className="w-5 h-5" />
@@ -70,17 +72,17 @@ export const RehearsalsView: React.FC = () => {
               Rehearsals & Schedules
             </h1>
             <p className="text-xs text-theme-muted mt-0.5">
-              Coordinate sound checks, rehearsals, service dates, and team RSVP attendance
+              Plan practices, sound checks and services.
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {/* View Toggle */}
-          <div className="flex items-center bg-theme-bg-secondary p-1 rounded-2xl border border-theme-border shadow-sm">
+          <div className="flex flex-auto items-center bg-theme-bg-secondary p-1 rounded-2xl border border-theme-border shadow-sm">
             <button
               onClick={() => setViewMode('agenda')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
+              className={`flex flex-auto justify-center items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
                 viewMode === 'agenda' ? 'bg-theme-gold text-theme-bg shadow-sm' : 'text-theme-muted hover:text-theme-ivory'
               }`}
             >
@@ -89,7 +91,7 @@ export const RehearsalsView: React.FC = () => {
             </button>
             <button
               onClick={() => setViewMode('month')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
+              className={`flex flex-auto justify-center items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
                 viewMode === 'month' ? 'bg-theme-gold text-theme-bg shadow-sm' : 'text-theme-muted hover:text-theme-ivory'
               }`}
             >
@@ -100,7 +102,7 @@ export const RehearsalsView: React.FC = () => {
 
           <button
             onClick={() => setIsAdding(true)}
-            className="flex items-center gap-1.5 px-4 py-2.5 rounded-2xl bg-gradient-to-r from-theme-gold to-[#D69F35] hover:from-theme-gold-light hover:to-theme-gold text-theme-bg text-xs font-black shadow-[0_4px_16px_rgba(229,175,69,0.25)] hover:shadow-[0_6px_22px_rgba(229,175,69,0.38)] transition-all shrink-0 cursor-pointer active:scale-95"
+            className="flex flex-auto justify-center items-center gap-1.5 px-4 py-2.5 rounded-2xl bg-gradient-to-r from-theme-gold to-[#D69F35] hover:from-theme-gold-light hover:to-theme-gold text-theme-bg text-xs font-black shadow-[0_4px_16px_rgba(229,175,69,0.25)] hover:shadow-[0_6px_22px_rgba(229,175,69,0.38)] transition-all shrink-0 cursor-pointer active:scale-95"
           >
             <Plus className="w-4 h-4" />
             <span>Schedule Event</span>
@@ -130,7 +132,7 @@ export const RehearsalsView: React.FC = () => {
         ) : (
         <div className="space-y-4">
           {sortedRehearsals.map((reh) => {
-            const dateObj = new Date(reh.date);
+            const dateObj = new Date(reh.date + 'T12:00:00');
             const monthStr = dateObj.toLocaleDateString('en-US', { month: 'short' }).toUpperCase();
             const dayNum = reh.date.split('-')[2] || dateObj.getDate();
             const myRsvp = reh.participants?.find(p => p.member_id === currentUser.id)?.rsvp || 'pending';
@@ -165,7 +167,7 @@ export const RehearsalsView: React.FC = () => {
                         {reh.type}
                       </span>
                       <span className="text-xs text-theme-muted font-medium">
-                        {new Date(reh.date).toLocaleDateString('en-US', { weekday: 'long' })}
+                        {dateObj.toLocaleDateString('en-US', { weekday: 'long' })}
                       </span>
                     </div>
 
@@ -298,20 +300,20 @@ export const RehearsalsView: React.FC = () => {
         )
       ) : (
         /* MONTH CALENDAR VIEW */
-        <div className="bg-theme-card rounded-3xl p-6 border border-theme-border shadow-sm space-y-4">
+        <div className="bg-theme-card rounded-3xl p-3 sm:p-6 border border-theme-border shadow-sm space-y-4">
           <div className="flex items-center justify-between pb-4 border-b border-theme-border">
             <h2 className="text-base font-bold text-theme-ivory">
               {monthName} {year}
             </h2>
             <div className="flex items-center gap-1">
               <button
-                onClick={prevMonth}
+                aria-label="Previous month" onClick={prevMonth}
                 className="p-1.5 rounded-xl hover:bg-theme-surface text-theme-muted hover:text-theme-ivory"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
               <button
-                onClick={nextMonth}
+                aria-label="Next month" onClick={nextMonth}
                 className="p-1.5 rounded-xl hover:bg-theme-surface text-theme-muted hover:text-theme-ivory"
               >
                 <ChevronRight className="w-4 h-4" />
@@ -320,45 +322,48 @@ export const RehearsalsView: React.FC = () => {
           </div>
 
           {/* Calendar Grid */}
-          <div className="grid grid-cols-7 gap-2 text-center text-xs">
+          <div className="grid grid-cols-7 gap-1 sm:gap-2 text-center text-[10px] sm:text-xs">
             {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(d => (
               <div key={d} className="font-bold text-theme-muted uppercase tracking-wider py-1">
                 {d}
               </div>
             ))}
 
-            {Array.from({ length: 35 }).map((_, i) => {
-              const day = i - 5; // offset for Nov 2025 (Nov 1 is Saturday)
-              const isValidDay = day > 0 && day <= 30;
-              const dateStr = `2025-11-${String(day).padStart(2, '0')}`;
-              const dayEvents = rehearsals.filter(r => r.date === dateStr);
-
+            {monthDays(year, month).map((slot, i) => {
+              if (!slot) return <div key={i} aria-hidden="true" />;
+              const events = sortedRehearsals.filter(event => event.date === slot.date);
               return (
                 <div
-                  key={i}
-                  className={`min-h-[85px] p-2 rounded-2xl border text-left flex flex-col justify-between transition-colors ${
-                    isValidDay
-                      ? 'bg-theme-bg-secondary border-theme-border hover:border-theme-gold/50'
-                      : 'bg-theme-bg/30 border-transparent opacity-20'
-                  }`}
+                  key={slot.date}
+                  className="min-w-0 rounded-xl border border-theme-border bg-theme-bg-secondary p-0.5 sm:p-2"
                 >
-                  <span className={`text-xs font-bold ${isValidDay ? 'text-theme-ivory' : 'text-theme-muted/30'}`}>
-                    {isValidDay ? day : ''}
-                  </span>
-
-                  {dayEvents.map(ev => (
-                    <div
-                      key={ev.id}
-                      onClick={() => setEditingRehearsal(ev)}
-                      className="p-1 rounded-lg bg-theme-bg border border-theme-gold/50 text-theme-gold text-[10px] font-bold truncate mt-1 cursor-pointer shadow-sm"
-                      title={`${ev.title} (${formatDisplayTime(ev.start_time) || ev.start_time})`}
-                    >
-                      {ev.title}
-                    </div>
+                  <time dateTime={slot.date} aria-current={slot.date === localDay() ? 'date' : undefined}
+                    className="block rounded-lg font-bold py-1 aria-[current=date]:bg-theme-gold aria-[current=date]:text-theme-bg">
+                    {slot.day}
+                  </time>
+                  {events.map(ev => (
+                    <button key={ev.id} type="button" onClick={() => setEditingRehearsal(ev)}
+                      className="block w-full truncate rounded-lg bg-theme-gold/15 text-theme-gold py-2 px-1 mt-1 cursor-pointer"
+                      aria-label={ev.title + ', ' + slot.date + ', ' + formatDisplayTime(ev.start_time)}
+                      title={ev.title + ' (' + formatDisplayTime(ev.start_time) + ')'}>
+                      <CalendarDays size={14} className="mx-auto lg:hidden" />
+                      <span className="hidden lg:inline">{ev.title}</span>
+                    </button>
                   ))}
                 </div>
               );
             })}
+          </div>
+          <div className="lg:hidden">
+            {sortedRehearsals.filter(ev => ev.date.startsWith(localDay(currentDate).slice(0, 7))).map(ev => (
+              <button key={ev.id} type="button" onClick={() => setEditingRehearsal(ev)}
+                className="flex w-full gap-3 py-3 border-t border-theme-border text-left text-sm">
+                <span className="text-theme-gold shrink-0">{Number(ev.date.slice(-2))}</span>
+                <span className="min-w-0 break-words">{ev.title}
+                  <small className="block text-theme-muted">{formatDisplayTime(ev.start_time)}</small>
+                </span>
+              </button>
+            ))}
           </div>
         </div>
       )}

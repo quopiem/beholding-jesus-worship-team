@@ -111,7 +111,7 @@ export const LineupBuilderView: React.FC<LineupBuilderViewProps> = ({ lineupId, 
     lineups,
     songs,
     members,
-    saveLineup,
+    saveLineup: persistLineup,
     deleteLineup,
     duplicateLineup,
     playVideo,
@@ -311,6 +311,30 @@ export const LineupBuilderView: React.FC<LineupBuilderViewProps> = ({ lineupId, 
 
   const currentWorkingLineup = getWorkingLineup(lineupSongs);
 
+  // Ignore late results when another edit is already queued.
+  const lastWrite = useRef<Promise<boolean> | null>(null);
+  const [syncState, setSyncState] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle');
+  const [dirty, setDirty] = useState(false);
+  useEffect(() => {
+    if (!dirty && syncState !== 'saving') return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty, syncState]);
+
+  const saveLineup = async (record: ServiceLineup, publish: boolean) => {
+    setSyncState('saving');
+    setDirty(false);
+    const request = persistLineup(record, publish).catch(() => false);
+    lastWrite.current = request;
+    const ok = await request;
+    if (lastWrite.current === request) setSyncState(ok ? 'saved' : 'failed');
+    return ok;
+  };
+
   // Add existing song from library
   const handleAddSongFromLibrary = (song: Song) => {
     const primaryLeaderId = activeLeaderIds[0];
@@ -419,14 +443,16 @@ export const LineupBuilderView: React.FC<LineupBuilderViewProps> = ({ lineupId, 
 
   // Auto-save on blur
   const handleBlurSave = () => {
-    const saved = getWorkingLineup(lineupSongs);
-    saveLineup(saved, false);
+    if (dirty) void saveLineup(getWorkingLineup(lineupSongs), false);
   };
 
-  // Handle Back
-  const handleBack = () => {
-    const saved = getWorkingLineup(lineupSongs);
-    saveLineup(saved, false);
+  const handleBack = async () => {
+    const request = lastWrite.current;
+    if (request) {
+      const ok = await request;
+      if (request !== lastWrite.current) return;
+      if (!ok && !window.confirm('Your last save failed. Leave the editor anyway?')) return;
+    }
     onBack();
   };
 
@@ -450,7 +476,7 @@ export const LineupBuilderView: React.FC<LineupBuilderViewProps> = ({ lineupId, 
       if (!ok)
         notify(
           newStatus === 'draft'
-            ? 'Saved on this device only. Cloud sync failed.'
+            ? 'Could not sync this draft. Check your connection and retry.'
             : 'Could not publish. Check your connection and try again.'
         );
       else if (newStatus === 'draft') notify('Lineup draft saved.', 'success');
@@ -738,11 +764,19 @@ export const LineupBuilderView: React.FC<LineupBuilderViewProps> = ({ lineupId, 
 
       <div className="plan-heading">
         <div>
-          <small>Service planning</small>
+          <small role="status">
+            {dirty ? 'Unsaved changes' : syncState === 'saving' ? 'Saving…' :
+              syncState === 'saved' ? 'Saved' : syncState === 'failed' ? 'Save failed' : 'Service planning'}
+          </small>
           <h1>{lineupId ? 'Edit lineup' : 'New lineup'}</h1>
         </div>
         <span>{status}</span>
       </div>
+      {syncState === 'failed' && (
+        <p role="alert" className="text-sm text-amber-200">
+          Changes may be missing on other devices. Check your connection and try saving again.
+        </p>
+      )}
 
       {/* BGJC AI Lineup Suggester Assistant */}
       <div className="rounded-3xl border border-[#E5AF45]/40 bg-gradient-to-br from-[#211C17] via-[#181510] to-[#14110D] shadow-[0_4px_20px_rgba(229,175,69,0.08)] overflow-hidden transition-all">
@@ -1174,7 +1208,7 @@ export const LineupBuilderView: React.FC<LineupBuilderViewProps> = ({ lineupId, 
               <input
                 value={title}
                 placeholder="Sunday Worship Service"
-                onChange={(e) => setTitle(e.target.value)}
+                onChange={(e) => { setDirty(true); setTitle(e.target.value); }}
                 onBlur={handleBlurSave}
               />
             </label>
@@ -1223,7 +1257,7 @@ export const LineupBuilderView: React.FC<LineupBuilderViewProps> = ({ lineupId, 
               Worship theme <span>Optional</span>
               <input
                 value={theme}
-                onChange={(e) => setTheme(e.target.value)}
+                onChange={(e) => { setDirty(true); setTheme(e.target.value); }}
                 onBlur={handleBlurSave}
                 placeholder="Theme or sermon topic"
               />
@@ -1439,7 +1473,7 @@ export const LineupBuilderView: React.FC<LineupBuilderViewProps> = ({ lineupId, 
               <textarea
                 rows={4}
                 value={notes}
-                onChange={(e) => setNotes(e.target.value)}
+                onChange={(e) => { setDirty(true); setNotes(e.target.value); }}
                 onBlur={handleBlurSave}
                 placeholder="Include call time, dress code or rehearsal reminders."
               />

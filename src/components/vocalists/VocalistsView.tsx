@@ -31,8 +31,9 @@ type RoleFilter = 'ALL' | TeamRoleGroup;
 const GROUP_ORDER: TeamRoleGroup[] = ['leader', 'vocalist', 'musician', 'tech'];
 
 export const VocalistsView: React.FC = () => {
-  const { members, saveMember, deleteMember, songs, currentUser, isAdmin } = useWorship();
-  const [search, setSearch] = useState('');
+  const { members, saveMember, deleteMember, songs, currentUser, isAdmin, notificationTarget } = useWorship();
+  const [focusedId, setFocusedId] = useState(notificationTarget);
+  const [search, setSearch] = useState(() => members.find(m => m.id === notificationTarget)?.name ?? '');
   const [selectedRoleGroup, setSelectedRoleGroup] = useState<RoleFilter>('ALL');
   const [selectedRange, setSelectedRange] = useState('ALL');
   const [editingVocalist, setEditingVocalist] = useState<TeamMember | null>(null);
@@ -55,6 +56,7 @@ export const VocalistsView: React.FC = () => {
   const filteredMembers = useMemo(() => {
     const q = search.trim().toLowerCase();
     return members.filter((m) => {
+      if (focusedId && m.id !== focusedId) return false;
       const group = classifyMemberGroup(m);
       if (selectedRoleGroup !== 'ALL' && group !== selectedRoleGroup) {
         return false;
@@ -75,7 +77,7 @@ export const VocalistsView: React.FC = () => {
         (m.username && m.username.toLowerCase().includes(q))
       );
     });
-  }, [members, search, selectedRoleGroup, selectedRange]);
+  }, [members, focusedId, search, selectedRoleGroup, selectedRange]);
 
   const groupedSections = useMemo(() => {
     const map: Record<TeamRoleGroup, TeamMember[]> = {
@@ -124,19 +126,20 @@ export const VocalistsView: React.FC = () => {
               Worship Team & Vocal Keys
             </h1>
             <p className="text-xs text-theme-muted mt-0.5">
-              Organized directory of Worship Leaders, Vocalists, Band & Tech automatically synced from registration
+              Find members by role, instrument or vocal range.
             </p>
           </div>
         </div>
 
-        <button
-          hidden={!isAdmin}
-          onClick={() => setIsAdding(true)}
-          className="flex items-center gap-1.5 px-4 py-2.5 rounded-2xl bg-gradient-to-r from-theme-gold to-[#D69F35] hover:from-theme-gold-light hover:to-theme-gold text-theme-bg text-xs font-black shadow-[0_4px_16px_rgba(229,175,69,0.25)] hover:shadow-[0_6px_22px_rgba(229,175,69,0.38)] transition-all shrink-0 self-start sm:self-auto active:scale-95 cursor-pointer"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Add Team Member</span>
-        </button>
+        {isAdmin && (
+          <button
+            onClick={() => setIsAdding(true)}
+            className="flex items-center gap-1.5 px-4 py-2.5 rounded-2xl bg-gradient-to-r from-theme-gold to-[#D69F35] hover:from-theme-gold-light hover:to-theme-gold text-theme-bg text-xs font-black shadow-[0_4px_16px_rgba(229,175,69,0.25)] hover:shadow-[0_6px_22px_rgba(229,175,69,0.38)] transition-all shrink-0 self-start sm:self-auto active:scale-95 cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Add Team Member</span>
+          </button>
+        )}
       </div>
 
       {/* Role Summary Pills Strip */}
@@ -191,69 +194,49 @@ export const VocalistsView: React.FC = () => {
 
       {/* Filter & Search Bar */}
       <div className="bg-theme-card p-4 rounded-3xl border border-theme-border shadow-sm space-y-3">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="relative flex-1">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="relative flex-1 min-w-0">
             <Search className="w-4 h-4 text-theme-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
-              type="text"
+              type="search"
+              aria-label="Search team"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search team by name, role, instrument, or vocal range..."
+              onChange={(e) => { setFocusedId(undefined); setSearch(e.target.value); }}
+              placeholder="Search team members"
               className="w-full text-xs pl-10 pr-4 py-2.5 rounded-2xl border border-theme-border bg-theme-bg-secondary text-theme-ivory placeholder:text-theme-muted/60 focus:outline-none focus:border-theme-gold"
             />
           </div>
 
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0">
-            {[
-              { id: 'ALL' as RoleFilter, label: 'All Roles' },
-              { id: 'leader' as RoleFilter, label: 'Worship Leaders' },
-              { id: 'vocalist' as RoleFilter, label: 'Vocalists' },
-              { id: 'musician' as RoleFilter, label: 'Band / Instruments' },
-              { id: 'tech' as RoleFilter, label: 'Media & Tech' },
-            ].map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => {
-                  setSelectedRoleGroup(tab.id);
-                  if (tab.id === 'musician' || tab.id === 'tech') {
-                    setSelectedRange('ALL');
-                  }
-                }}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 transition-all cursor-pointer ${
-                  selectedRoleGroup === tab.id
-                    ? 'bg-theme-gold text-theme-bg shadow-sm'
-                    : 'bg-theme-bg-secondary text-theme-muted border border-theme-border hover:bg-theme-surface hover:text-theme-ivory'
-                }`}
+          <div className="flex gap-2 min-w-0">
+            <select
+              aria-label="Ministry role"
+              className="flex-1 min-w-0 bg-theme-bg-secondary rounded-xl px-2 py-3 text-xs font-semibold border border-theme-border"
+              value={selectedRoleGroup}
+              onChange={event => {
+                const role = event.target.value as RoleFilter;
+                setSelectedRoleGroup(role);
+                if (role === 'musician' || role === 'tech') setSelectedRange('ALL');
+              }}
+            >
+              <option value="ALL">All roles</option>
+              <option value="leader">Worship leaders</option>
+              <option value="vocalist">Vocalists</option>
+              <option value="musician">Musicians</option>
+              <option value="tech">Media &amp; tech</option>
+            </select>
+            {showVocalRangeBar && (
+              <select
+                aria-label="Vocal range"
+                className="min-w-0 bg-theme-bg-secondary rounded-xl px-2 py-3 text-xs font-semibold border border-theme-border"
+                value={selectedRange}
+                onChange={event => setSelectedRange(event.target.value)}
               >
-                {tab.label}
-              </button>
-            ))}
+                <option value="ALL">All ranges</option>
+                {VOCAL_RANGES.map(range => <option key={range}>{range}</option>)}
+              </select>
+            )}
           </div>
         </div>
-
-        {/* Vocal Range Sub-Filter Pills */}
-        {showVocalRangeBar && (
-          <div className="flex items-center gap-2 overflow-x-auto pt-2 border-t border-theme-border/60">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-theme-muted shrink-0 mr-1">
-              Vocal Range:
-            </span>
-            {['ALL', ...VOCAL_RANGES].map((range) => (
-              <button
-                key={range}
-                type="button"
-                onClick={() => setSelectedRange(range)}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold shrink-0 transition-all cursor-pointer ${
-                  selectedRange === range
-                    ? 'bg-theme-surface text-theme-gold-light border border-theme-gold/60'
-                    : 'bg-theme-bg-secondary/80 text-theme-muted border border-theme-border hover:text-theme-ivory'
-                }`}
-              >
-                {range === 'ALL' ? 'All Ranges' : range}
-              </button>
-            ))}
-          </div>
-        )}
       </div>
 
       {/* Organized Role Sections */}
@@ -270,28 +253,30 @@ export const VocalistsView: React.FC = () => {
               ? 'Registered worship leaders, vocalists, musicians, and tech members will appear here automatically.'
               : 'Try clearing your search query or choosing "All Roles" / "All Ranges".'}
           </p>
-          <button
-            hidden={!isAdmin && !members.length}
-            onClick={() => {
-              if (members.length === 0) {
-                setIsAdding(true);
-              } else {
-                setSearch('');
-                setSelectedRoleGroup('ALL');
-                setSelectedRange('ALL');
-              }
-            }}
-            className="mt-4 px-4 py-2.5 rounded-2xl bg-theme-gold hover:bg-theme-gold-light text-theme-bg text-xs font-bold inline-flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
-          >
-            {members.length === 0 ? (
-              <>
-                <Plus className="w-4 h-4" />
-                <span>Add Team Member</span>
-              </>
-            ) : (
-              <span>Reset Filters</span>
-            )}
-          </button>
+          {(isAdmin || members.length > 0) && (
+            <button
+              onClick={() => {
+                if (members.length === 0) {
+                  setIsAdding(true);
+                } else {
+                  setFocusedId(undefined);
+                  setSearch('');
+                  setSelectedRoleGroup('ALL');
+                  setSelectedRange('ALL');
+                }
+              }}
+              className="mt-4 px-4 py-2.5 rounded-2xl bg-theme-gold hover:bg-theme-gold-light text-theme-bg text-xs font-bold inline-flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
+            >
+              {members.length === 0 ? (
+                <>
+                  <Plus className="w-4 h-4" />
+                  <span>Add Team Member</span>
+                </>
+              ) : (
+                <span>Reset Filters</span>
+              )}
+            </button>
+          )}
         </div>
       ) : (
         <div className="space-y-7">
@@ -385,26 +370,28 @@ export const VocalistsView: React.FC = () => {
                           </div>
 
                           <div className="flex items-center gap-1 shrink-0">
-                            <button
-                              hidden={!isAdmin && !isCurrentUser}
-                              onClick={() => setEditingVocalist(member)}
-                              className="p-1.5 rounded-xl text-theme-muted hover:text-theme-ivory hover:bg-theme-surface cursor-pointer"
-                              title="Edit Profile"
-                            >
-                              <Edit2 className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              hidden={!isAdmin || isCurrentUser}
-                              onClick={() => {
-                                if (window.confirm(`Remove ${member.name} from the worship team directory?`)) {
-                                  deleteMember(member.id);
-                                }
-                              }}
-                              className="p-1.5 rounded-xl text-theme-muted hover:text-[#E57373] hover:bg-red-950/30 cursor-pointer"
-                              title="Remove"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
+                            {(isAdmin || isCurrentUser) && (
+                              <button
+                                onClick={() => setEditingVocalist(member)}
+                                className="p-1.5 rounded-xl text-theme-muted hover:text-theme-ivory hover:bg-theme-surface cursor-pointer"
+                                title="Edit Profile"
+                              >
+                                <Edit2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                            {(isAdmin && !isCurrentUser) && (
+                              <button
+                                onClick={() => {
+                                  if (window.confirm(`Remove ${member.name} from the worship team directory?`)) {
+                                    deleteMember(member.id);
+                                  }
+                                }}
+                                className="p-1.5 rounded-xl text-theme-muted hover:text-[#E57373] hover:bg-red-950/30 cursor-pointer"
+                                title="Remove"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
                           </div>
                         </div>
 
@@ -450,14 +437,15 @@ export const VocalistsView: React.FC = () => {
                               <span className="truncate">{meta.badgeLabel}</span>
                             </div>
 
-                            <button
-                              hidden={!isAdmin && !isCurrentUser}
-                              onClick={() => setEditingVocalist(member)}
-                              className="px-3.5 py-2 rounded-xl bg-theme-surface hover:bg-theme-gold text-theme-ivory hover:text-theme-bg text-xs font-bold flex items-center gap-1.5 transition-all border border-theme-border cursor-pointer"
-                            >
-                              <Edit2 className="w-3.5 h-3.5" />
-                              <span>Profile</span>
-                            </button>
+                            {(isAdmin || isCurrentUser) && (
+                              <button
+                                onClick={() => setEditingVocalist(member)}
+                                className="px-3.5 py-2 rounded-xl bg-theme-surface hover:bg-theme-gold text-theme-ivory hover:text-theme-bg text-xs font-bold flex items-center gap-1.5 transition-all border border-theme-border cursor-pointer"
+                              >
+                                <Edit2 className="w-3.5 h-3.5" />
+                                <span>Profile</span>
+                              </button>
+                            )}
                           </>
                         )}
                       </div>

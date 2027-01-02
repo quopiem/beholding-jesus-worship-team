@@ -214,7 +214,7 @@ export function GoogleOption(props: Props) {
         <div className="google-target" ref={button} inert={disabled} />
       )}
       {error && <span role="alert">{error}</span>}
-      {!actor && <span className="google-divider">or use your username</span>}
+      {!actor && <span className="google-divider">{registering ? 'or create a username' : 'or use your username'}</span>}
     </div>
   );
 }

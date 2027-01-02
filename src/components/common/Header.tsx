@@ -104,7 +104,8 @@ export const Header: React.FC = () => {
 
 // Keep the existing desktop shortcut available without occupying any header space.
 function QuickSearch() {
-  const { searchQuery, setSearchQuery, setActiveModule, songs, members } = useWorship();
+  const [searchQuery, setSearchQuery] = useState('');
+  const { setNotificationTarget, setActiveModule, songs, members } = useWorship();
   const searchDialog = React.useRef<HTMLDialogElement>(null);
   const searchInput = React.useRef<HTMLInputElement>(null);
   React.useEffect(() => {
@@ -169,6 +170,7 @@ function QuickSearch() {
                           <button
                             key={s.id}
                             onClick={() => {
+                              setNotificationTarget(s.id);
                               setActiveModule('songs');
                               searchDialog.current?.close();
                             }}
@@ -192,6 +194,7 @@ function QuickSearch() {
                           <button
                             key={m.id}
                             onClick={() => {
+                              setNotificationTarget(m.id);
                               setActiveModule('vocalists');
                               searchDialog.current?.close();
                             }}

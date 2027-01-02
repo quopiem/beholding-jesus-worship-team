@@ -38,8 +38,6 @@ interface WorshipContextType {
   setActiveModule: (module: AppModule) => void;
   practiceSongId: string;
   setPracticeSongId: (id:string) => void;
-  searchQuery: string;
-  setSearchQuery: (query: string) => void;
 
   // Active User / Auth Portal
   currentUser: TeamMember;
@@ -157,7 +155,6 @@ export const WorshipProvider: React.FC<{ children: React.ReactNode }> = ({ child
       new URLSearchParams(location.search).get('lineup') ? 'lineups' : 'dashboard'
   );
   const [practiceSongId,setPracticeSongId]=useState('');
-  const [searchQuery, setSearchQuery] = useState('');
 
   // Authentication State
   const [currentUser, setCurrentUser] = useState<TeamMember>(() => {
@@ -808,13 +805,19 @@ export const WorshipProvider: React.FC<{ children: React.ReactNode }> = ({ child
     syncRecordToSupabase('service_lineups', updatedLineup);
   };
 
+  const publishing = React.useRef(new Set<string>());
   const publishLineup = (id: string) => {
+    if (publishing.current.has(id)) return;
     const currentList = StorageService.getLineups();
     const target = currentList.find((l) => l.id === id);
     if (!target) return;
-    void saveLineup({ ...target, status: 'published' }, true).then((success) => {
-      if (!success) showNotice('Could not publish. Check your connection and try again.');
-    });
+    publishing.current.add(id);
+    void saveLineup({ ...target, status: 'published' }, true)
+      .catch(() => false)
+      .then((success) => {
+        if (!success) showNotice('Could not publish. Check your connection and try again.');
+      })
+      .finally(() => publishing.current.delete(id));
   };
 
   const completeLineup = (id: string) => {
@@ -943,8 +946,6 @@ export const WorshipProvider: React.FC<{ children: React.ReactNode }> = ({ child
         setActiveModule,
         practiceSongId,
         setPracticeSongId,
-        searchQuery,
-        setSearchQuery,
         currentUser,
         setCurrentUser: handleSetCurrentUser,
         isAuthenticated,

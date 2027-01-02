@@ -5,14 +5,16 @@
   background: radial-gradient(ellipse at 20% 20%, #302318 0%, transparent 55%), #100e0c;
   color: var(--paper);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
   padding: clamp(16px, 4vw, 64px);
 }
 .entry-shell {
-  width: min(100%, 990px);
+  width: min(100%, 1010px);
   display: grid;
-  grid-template-columns: 0.94fr 1.06fr;
-  border-radius: 30px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+  border-radius: 28px;
+  padding: 9px;
   background: var(--panel);
   border: 1px solid #ffffff1c;
   box-shadow: 0 32px 90px #0006;
@@ -21,19 +23,24 @@
 .entry-art {
   position: relative;
   isolation: isolate;
-  min-height: 610px;
-  padding: clamp(28px, 4vw, 54px);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 590px;
+  overflow: hidden;
+  border-radius: 21px;
+  padding: clamp(24px, 3vw, 40px);
   background: linear-gradient(155deg, #352819, #17120e 64%);
 }
 .entry-art::before {
   content: '';
   position: absolute;
-  inset: 38% 0 0;
+  inset: 0;
   z-index: -1;
   background:
-    linear-gradient(0deg, #1b100867, transparent 55%),
-    url('/images/gateway_cross_silhouette.png') 75% center/cover;
-  mask-image: linear-gradient(transparent, #000 31%);
+    linear-gradient(0deg, #100b08fa, #201207bb 27%, transparent 59%, #100c08a6 85%, #100c08ed),
+    url('/images/gateway_cross_silhouette.png') 87% center/cover;
+
 }
 .entry-brand {
   display: flex;
@@ -62,14 +69,32 @@
     Georgia,
     serif;
   letter-spacing: -0.04em;
-  margin-top: 70px;
+  margin-top: 100px;
+  text-shadow: 0 2px 14px #170d07;
+}
+.entry-wave {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  margin-bottom: 18px;
+}
+.entry-wave span {
+  width: 2px;
+  border-radius: 2px;
+  background: #f3c36a;
+}
+.entry-wave::after {
+  content: '';
+  width: 85px;
+  height: 1px;
+  background: linear-gradient(90deg, #f3c36a99, transparent);
 }
 .entry-motto em {
   color: #efc779;
 }
 .entry-body {
   min-width: 0;
-  padding: 44px clamp(32px, 4.5vw, 64px) 30px;
+  padding: 30px clamp(26px, 4vw, 55px) 18px;
   align-self: center;
   overflow-wrap: anywhere;
 }
@@ -112,7 +137,7 @@
   box-shadow: inset 0 0 0 1px #efbf5929;
 }
 .entry-intro {
-  margin: 28px 0 24px;
+  margin: 24px 0 20px;
 }
 .entry-intro h1 {
   font: 800 clamp(26px, 3vw, 33px) / 1.2 var(--heading);
@@ -163,7 +188,7 @@
   min-width: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 18px;
+  gap: 16px;
 }
 .entry-label {
   display: flex;
@@ -314,7 +339,7 @@
 }
 .entry-submit {
   flex: 1;
-  background: linear-gradient(115deg, #f6cc71, #e9b949);
+  background: linear-gradient(115deg, #ffda88, #edb755);
   color: #211708;
   box-shadow: 0 4px 14px #e9b94910;
 }
@@ -345,7 +370,7 @@
 }
 .entry-install {
   display: flex;
-  margin: 18px auto 0;
+  margin: 12px auto 0;
   padding: 0 14px;
   min-height: 42px;
   color: #c5baab;
@@ -373,15 +398,17 @@
     border-radius: 24px;
   }
   .entry-art {
-    min-height: 108px;
+    min-height: 94px;
+    flex-direction: row;
     display: flex;
     align-items: center;
     padding: 22px 26px;
     background: #211910;
   }
   .entry-art::before {
-    inset: 0 0 0 25%;
-    background-position: 90% 32%;
+    inset: 0;
+    background-image: linear-gradient(90deg,#211910 18%,#211910bb 50%,transparent), url(/images/gateway_cross_silhouette.png);
+    background-position: 80% 34%;
     mask-image: linear-gradient(90deg, transparent 12%, #000a 75%, #000b);
   }
   .entry-brand {
@@ -416,26 +443,34 @@
     align-items: start;
   }
   .entry-shell {
+    padding: 0;
     border: none;
     border-radius: 0;
     max-width: none;
     box-shadow: none;
   }
   .entry-art {
-    min-height: calc(106px + env(safe-area-inset-top));
+    border-radius: 0;
+    min-height: calc(88px + env(safe-area-inset-top));
     padding-top: calc(22px + env(safe-area-inset-top));
   }
   .entry-body {
-    padding: 20px clamp(18px, 6vw, 28px) calc(18px + env(safe-area-inset-bottom));
+    padding: 18px clamp(18px, 6vw, 28px) calc(18px + env(safe-area-inset-bottom));
   }
+  .entry-body:has(#full-name) .entry-intro { margin-block: 14px; }
+  .entry-body:has(#full-name) .google-option { margin-block: 12px; gap: 10px; }
+  .entry-body:has(#full-name) .entry-progress { margin-bottom: 12px; }
+  .entry-roles select { font-size: 16px; }
   .entry-form fieldset {
-    gap: 15px;
+    gap: 14px;
   }
 }
-@media (max-width: 365px) {
+@media (max-width: 374px) {
   .entry-roles {
     flex-direction: column;
   }
+}
+@media (max-width: 365px) {
   .entry-progress {
     gap: 5px;
   }
@@ -446,4 +481,39 @@
   .entry-label .entry-link {
     font-size: 12px;
   }
+}
+
+.entry-body button:focus-visible {
+  outline: 2px solid #f7cd79;
+  outline-offset: 2px;
+}
+.entry-progress [aria-current] span {
+  background: #f7cd79;
+  color: #221709;
+  border: none;
+}
+.entry-feedback {
+  padding: 10px 12px;
+  background: #ffffff08;
+  border-radius: 12px;
+  border-left: 3px solid currentColor;
+}
+.entry-install-dialog {
+  margin: auto;
+  background: transparent;
+  border-radius: 24px;
+  width: min(384px, 92vw);
+}
+.entry-install-dialog::backdrop {
+  background: #080604ba;
+  backdrop-filter: blur(5px);
+}
+@media (max-height: 740px) {
+  .entry-body { padding-block: 14px; }
+  .entry-intro { margin-block: 16px; }
+  .entry-form fieldset { gap: 12px; }
+  .entry-install { margin-top: 6px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .entry-form { animation: none; }
 }

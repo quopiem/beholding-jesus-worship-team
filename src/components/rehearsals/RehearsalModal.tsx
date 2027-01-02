@@ -1,3 +1,4 @@
+import { localDay } from '../../utils/availability';
 import React, { useState } from 'react';
 import { X, Calendar, Clock, MapPin, Users, AlertCircle } from 'lucide-react';
 import { Rehearsal, TeamMember } from '../../types';
@@ -20,7 +21,7 @@ export const RehearsalModal: React.FC<RehearsalModalProps> = ({
 
   const [title, setTitle] = useState(rehearsal?.title || 'Worship Rehearsal');
   const [type, setType] = useState<Rehearsal['type']>(rehearsal?.type || 'Worship Rehearsal');
-  const [date, setDate] = useState(rehearsal?.date || new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(rehearsal?.date || localDay());
   const [startTime, setStartTime] = useState(rehearsal?.start_time || '4:00 PM');
   const [endTime, setEndTime] = useState(rehearsal?.end_time || '6:00 PM');
   const [timeError, setTimeError] = useState<string | null>(null);
