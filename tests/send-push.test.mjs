@@ -111,3 +111,65 @@ test('POST /api/send-push returns 503 when VAPID_PRIVATE_KEY is missing', async 
     else process.env.VAPID_PRIVATE_KEY = prevPriv;
   }
 });
+
+test('POST /api/send-push omits Bearer header for sb_secret_ keys and falls back to client DB credentials if service key query fails', async (t) => {
+  const keys = webpush.generateVAPIDKeys();
+  const prevEnv = {
+    VAPID_PRIVATE_KEY: process.env.VAPID_PRIVATE_KEY,
+    SUPABASE_URL: process.env.SUPABASE_URL,
+    SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY,
+    VITE_SUPABASE_URL: process.env.VITE_SUPABASE_URL,
+    VITE_SUPABASE_ANON_KEY: process.env.VITE_SUPABASE_ANON_KEY,
+  };
+
+  Object.assign(process.env, {
+    VAPID_PRIVATE_KEY: keys.privateKey,
+    SUPABASE_URL: 'https://primary.supabase.co',
+    SUPABASE_SERVICE_ROLE_KEY: 'sb_secret_primary_test',
+    VITE_SUPABASE_URL: 'https://client.supabase.co',
+    VITE_SUPABASE_ANON_KEY: 'sb_publishable_client_test',
+  });
+
+  const seenCalls = [];
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    const headers = new Headers(init?.headers);
+    const apiKey = headers.get('apikey');
+    const auth = headers.get('Authorization');
+    seenCalls.push({ url: String(url), apiKey, auth });
+
+    if (apiKey === 'sb_secret_primary_test') {
+      assert.equal(auth, null, 'sb_secret_ key must not send Authorization: Bearer');
+      return new Response(JSON.stringify({ message: 'permission denied for table push_subscriptions' }), {
+        status: 403,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+
+    return new Response(JSON.stringify([]), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  });
+
+  try {
+    const res = createMockRes();
+    await handler(
+      {
+        method: 'POST',
+        body: { title: 'Test Alert', body: 'Checking DB fallback' },
+      },
+      res
+    );
+
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body.success, true);
+    assert.equal(res.body.total, 0);
+    assert.ok(seenCalls.some((c) => c.apiKey === 'sb_publishable_client_test'));
+  } finally {
+    for (const [k, v] of Object.entries(prevEnv)) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  }
+});
+

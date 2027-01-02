@@ -10,16 +10,16 @@ function cleanEnv(value?: string): string {
   return (value || '').trim().replace(/^['"]|['"]$/g, '').trim();
 }
 
-function getSupabaseUrl(): string {
-  let url = cleanEnv(
-    process.env.VITE_SUPABASE_URL ||
-      process.env.SUPABASE_URL ||
-      'https://qemwqoamnvswfffzxqkv.supabase.co'
-  );
+const DEFAULT_SUPABASE_URL = 'https://qemwqoamnvswfffzxqkv.supabase.co';
+const DEFAULT_SUPABASE_PUBLISHABLE_KEY =
+  'sb_publishable_Tv9Zb_xjkXsGN3bvQ-Z9NA_5VAJvGUs';
+
+function normalizeSupabaseUrl(raw?: string): string {
+  let url = cleanEnv(raw || DEFAULT_SUPABASE_URL);
 
   // Discard dead/obsolete project URLs
-  if (url.includes('rhdonxpn') || url.includes('rpeevqhw')) {
-    url = 'https://qemwqoamnvswfffzxqkv.supabase.co';
+  if (!url || url.includes('rhdonxpn') || url.includes('rpeevqhw')) {
+    url = DEFAULT_SUPABASE_URL;
   }
 
   // Auto-fix typo like ttps://
@@ -32,12 +32,48 @@ function getSupabaseUrl(): string {
   return url;
 }
 
-function getSupabaseKey(): string {
-  return cleanEnv(
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-      process.env.VITE_SUPABASE_ANON_KEY ||
-      'sb_publishable_Tv9Zb_xjkXsGN3bvQ-Z9NA_5VAJvGUs'
-  );
+function buildSupabaseClient(url: string, key: string) {
+  const customFetch: typeof fetch = (input, init) => {
+    if (key.startsWith('sb_secret_') && init?.headers) {
+      const headers = new Headers(init.headers);
+      if (headers.get('Authorization') === `Bearer ${key}`) {
+        headers.delete('Authorization');
+      }
+      return fetch(input, { ...init, headers });
+    }
+    return fetch(input, init);
+  };
+
+  return createClient(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { fetch: customFetch },
+  });
+}
+
+function getSupabaseCandidates(env: NodeJS.ProcessEnv = process.env) {
+  const candidates: Array<{ url: string; key: string }> = [];
+  const add = (url: string, key: string) => {
+    if (!url || !key) return;
+    if (!candidates.some((c) => c.url === url && c.key === key)) {
+      candidates.push({ url, key });
+    }
+  };
+
+  const serverUrl = normalizeSupabaseUrl(env.SUPABASE_URL || env.VITE_SUPABASE_URL);
+  const clientUrl = normalizeSupabaseUrl(env.VITE_SUPABASE_URL || env.SUPABASE_URL);
+  const serviceKey = cleanEnv(env.SUPABASE_SERVICE_ROLE_KEY);
+  const anonKey = cleanEnv(env.VITE_SUPABASE_ANON_KEY);
+
+  if (serviceKey) {
+    add(serverUrl, serviceKey);
+    add(clientUrl, serviceKey);
+  }
+  if (anonKey) {
+    add(clientUrl, anonKey);
+  }
+  add(DEFAULT_SUPABASE_URL, DEFAULT_SUPABASE_PUBLISHABLE_KEY);
+
+  return candidates;
 }
 
 export function resolveVapidConfig(env: NodeJS.ProcessEnv = process.env):
@@ -148,17 +184,30 @@ export default async function handler(req: any, res: any) {
     }
     webpush.setVapidDetails(vapid.subject, vapid.publicKey, vapid.privateKey);
 
-    const supabase = createClient(getSupabaseUrl(), getSupabaseKey(), {
-      auth: { persistSession: false },
-    });
+    // 1. Fetch all registered device subscriptions (trying configured server credentials, then client DB fallback)
+    const candidates = getSupabaseCandidates();
+    let supabase = buildSupabaseClient(candidates[0].url, candidates[0].key);
+    let subscriptions: any[] | null = null;
+    let subError: any = null;
 
-    // 1. Fetch all registered device subscriptions
-    const { data: subscriptions, error: subError } = await supabase
-      .from('push_subscriptions')
-      .select('*');
+    for (const candidate of candidates) {
+      const client = buildSupabaseClient(candidate.url, candidate.key);
+      const result = await client.from('push_subscriptions').select('*');
+      if (!result.error) {
+        supabase = client;
+        subscriptions = result.data;
+        subError = null;
+        break;
+      }
+      subError = result.error;
+      console.warn(
+        `push_subscriptions query failed with candidate (${candidate.url}, key=${candidate.key.slice(0, 12)}...):`,
+        result.error.message
+      );
+    }
 
     if (subError) {
-      console.error('Failed to query push_subscriptions:', subError);
+      console.error('Failed to query push_subscriptions across all candidates:', subError);
       return res.status(500).json({
         error: 'Database error fetching subscriptions',
         details: subError.message,
@@ -241,18 +290,19 @@ export default async function handler(req: any, res: any) {
           `Push failed for endpoint ${sub.endpoint.slice(0, 30)}...:`,
           err?.message || err
         );
-        // If Apple APNs / Google FCM reports endpoint is dead (404 or 410 Gone)
+        // If Apple APNs / Google FCM reports endpoint is dead (404/410) or bound to a retired VAPID key (401/403)
         if (err?.statusCode === 404 || err?.statusCode === 410) {
           pruneEndpoints.push(sub.endpoint);
         } else if (err?.statusCode === 401 || err?.statusCode === 403) {
           keyMismatchCount++;
+          pruneEndpoints.push(sub.endpoint);
         }
       }
     });
 
     await Promise.all(sendPromises);
 
-    // Prune dead subscriptions in background
+    // Prune dead / retired-key subscriptions
     if (pruneEndpoints.length > 0) {
       await supabase
         .from('push_subscriptions')
@@ -260,9 +310,12 @@ export default async function handler(req: any, res: any) {
         .in('endpoint', pruneEndpoints);
     }
 
+    const activeFailedCount =
+      sentCount > 0 ? Math.max(0, failedCount - pruneEndpoints.length) : failedCount;
+
     const message =
       sentCount === 0 && keyMismatchCount > 0
-        ? 'Subscribed device(s) use an older VAPID key. Reconnect notifications in Notification Settings on each device.'
+        ? 'Subscribed device(s) used an older VAPID key and were cleared. Tap Enable Web Push Notifications in Notification Settings on your device.'
         : sentCount === 0 && eligibleSubscriptions.length === 0
         ? 'No eligible push subscriptions matched notification preferences.'
         : undefined;
@@ -270,7 +323,8 @@ export default async function handler(req: any, res: any) {
     return res.status(200).json({
       success: true,
       sentCount,
-      failedCount,
+      failedCount: activeFailedCount,
+      prunedCount: pruneEndpoints.length,
       keyMismatchCount,
       total: eligibleSubscriptions.length,
       ...(message ? { message } : {}),

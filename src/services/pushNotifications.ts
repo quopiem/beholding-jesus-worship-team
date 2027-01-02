@@ -429,7 +429,9 @@ export async function dispatchPushBroadcast(
 
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
-      return { success: false, error: err.error || `HTTP ${res.status}` };
+      const baseError = err.error || `HTTP ${res.status}`;
+      const detail = typeof err.details === 'string' && err.details ? `: ${err.details}` : '';
+      return { success: false, error: `${baseError}${detail}` };
     }
 
     const data = await res.json();
